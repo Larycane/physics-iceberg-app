@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ЦЭ Физика — Тренажёр (РИКЗ)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --app-bg: #11141b;
+      --surface: #181c26;
+      --surface-hover: #202634;
+      --surface-2: #232938;
+      --border: #283042;
+      --text: #f3f4f6;
+      --muted: #9aa3b5;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --orange: #ff8a3d;
+      --green: #22c55e;
+      --red: #ef4444;
+      --gold: #f5b942;
+      --purple: #a78bfa;
+      --nav-h: 64px;
+      --header-h: 56px;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    /* Надёжная flex-оболочка: нижняя панель ВСЕГДА видна */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      background: var(--app-bg);
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 48px rgba(0, 0, 0, 0.7);
+    }
+
+    /* ВЕРХНЯЯ ШАПКА (везде кнопка «← Назад», БЕЗ CE PRO) */
+    #topbar {
+      flex: 0 0 auto;
+      height: var(--header-h);
+      background: #151923;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 92px 1fr 92px;
+      align-items: center;
+      padding: 0 12px;
+      z-index: 30;
+    }
+
+    .back-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-family: inherit;
+      white-space: nowrap;
+      width: fit-content;
+    }
+    .back-btn:active { transform: scale(0.95); }
+
+    .screen-title {
+      text-align: center;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .streak-wrap {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .badge-streak {
+      background: rgba(255, 138, 61, 0.16);
+      border: 1px solid rgba(255, 138, 61, 0.35);
+      color: var(--orange);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    /* ПРОКРУЧИВАЕМАЯ ОБЛАСТЬ */
+    #content {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+    }
+
+    .view { display: none; animation: fadeIn 0.15s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ — 6 КНОПОК */
+    #bottom-nav {
+      flex: 0 0 auto;
+      width: 100%;
+      height: var(--nav-h);
+      background: #151923;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      align-items: center;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      z-index: 40;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 6px 2px;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.15s;
+    }
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .nav-btn.active { color: var(--accent); }
+
+    /* БАЗОВЫЕ КОМПОНЕНТЫ */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+    .card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .small { font-size: 12px; }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 16px 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ПРОФИЛЬ */
+    .profile-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 15px;
+    }
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2b344d, #1b2233);
+      border: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .profile-name { font-weight: 800; font-size: 16px; }
+    .profile-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .circle-counter {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: #202636;
+      border: 5px solid #2e3850;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .circle-counter .num { font-size: 28px; font-weight: 800; line-height: 1; }
+    .circle-counter .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    /* КНОПКИ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: 0.15s;
+      font-family: inherit;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+      font-size: 15px;
+      padding: 14px 18px;
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.35);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-outline {
+      background: var(--surface-2);
+      border: 1px solid #353f57;
+      color: #fff;
+      width: 100%;
+      padding: 10px 14px;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      width: 100%;
+    }
+    .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; width: auto; }
+
+    /* КАРТОЧКИ ПЛАНА */
+    .plan-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .plan-item:hover { background: var(--surface-hover); border-color: #3a4661; }
+    .plan-tag {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .tag-blue { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .tag-green { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+    .tag-red { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+    .tag-gold { background: rgba(245,185,66,0.18); color: #fcd34d; border: 1px solid rgba(245,185,66,0.35); }
+    .tag-purple { background: rgba(167,139,250,0.18); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.35); }
+    .plan-body { flex: 1; min-width: 0; }
+    .plan-title { font-weight: 700; font-size: 15px; }
+    .plan-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .chevron { color: var(--muted); font-size: 20px; }
+
+    /* МАТЕМАТИЧЕСКАЯ ВЁРСТКА */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      font-size: 0.92em;
+    }
+    .frac > span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 4px 1px; line-height: 1.15; }
+    .frac > span:last-child { padding: 1px 4px 0; line-height: 1.15; }
+    .sqrt { display: inline-flex; align-items: center; vertical-align: middle; }
+    .sqrt-body { border-top: 1.5px solid currentColor; padding: 0 3px; line-height: 1.15; }
+
+    /* ЧИСТЫЕ КАРТОЧКИ ФОРМУЛ В ТЕОРИИ */
+    .theory-formula-box {
+      background: #10141e;
+      border: 1px solid #2e3850;
+      border-radius: 13px;
+      padding: 14px 16px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+      margin: 10px 0 6px;
+      line-height: 1.65;
+      overflow-x: auto;
+    }
+    .theory-explain {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+      padding-left: 10px;
+      border-left: 2px solid var(--accent);
+    }
+
+    /* SVG-СХЕМЫ И ГРАФИКИ */
+    .scheme-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .scheme-title {
+      font-weight: 800;
+      font-size: 15px;
+      margin-bottom: 8px;
+      color: #93c5fd;
+    }
+    .scheme-svg-wrap {
+      background: #0d1017;
+      border: 1px solid #262e40;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: center;
+    }
+    .scheme-svg-wrap svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+    }
+    .scheme-steps {
+      font-size: 13px;
+      color: #d1d5db;
+      padding-left: 18px;
+    }
+    .scheme-steps li { margin-bottom: 4px; }
+
+    /* ТАБЫ, ПОИСК, ЧИПЫ */
+    .tabs-row {
+      display: flex;
+      background: #151923;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 12px;
+    }
+    .tab-pill {
+      flex: 1;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .tab-pill.active { background: var(--accent); color: #fff; }
+
+    .search-input, .select-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #fff;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 10px;
+      font-family: inherit;
+    }
+    .search-input:focus, .select-input:focus { border-color: var(--accent); }
+
+    .chips-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .chips-scroll::-webkit-scrollbar { display: none; }
+    .chip {
+      white-space: nowrap;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: rgba(59,130,246,0.22); border-color: var(--accent); color: #fff; }
+
+    .badge-cat {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(59,130,246,0.18);
+      color: #93c5fd;
+    }
+
+    .formula-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      margin-bottom: 9px;
+    }
+    .formula-math { font-size: 18px; font-weight: 700; color: #fff; margin: 8px 0 2px; line-height: 1.65; }
+    .fav-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: #4b5563; padding: 2px 6px; }
+    .fav-btn.active { color: var(--gold); }
+
+    .flashcard {
+      background: linear-gradient(145deg, #1d2332, #151923);
+      border: 1.5px solid #323c54;
+      border-radius: 18px;
+      min-height: 200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      cursor: pointer;
+      margin: 12px 0;
+    }
+
+    /* КВИЗ */
+    .mode-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: 0.15s;
+    }
+    .mode-card:hover { background: var(--surface-hover); border-color: var(--accent); }
+    .mode-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      flex-shrink: 0;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: #232938;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #60a5fa);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .progress-fill.green { background: var(--green); }
+
+    .options-list { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+    .option-btn {
+      background: var(--surface-2);
+      border: 1px solid #353f57;
+      color: var(--text);
+      border-radius: 13px;
+      padding: 13px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: 0.15s;
+      font-family: inherit;
+    }
+    .option-btn.correct { background: rgba(34,197,94,0.2); border-color: var(--green); color: #bbf7d0; }
+    .option-btn.wrong { background: rgba(239,68,68,0.2); border-color: var(--red); color: #fecaca; }
+
+    .formula-input {
+      width: 100%;
+      background: #0d1017;
+      border: 1.5px solid #364159;
+      color: #fff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 17px;
+      font-family: "Courier New", monospace;
+      margin-top: 10px;
+      outline: none;
+    }
+    .formula-input:focus { border-color: var(--accent); }
+
+    .virt-kb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .kb-key {
+      background: var(--surface-2);
+      border: 1px solid #3a455f;
+      color: #fff;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 35px;
+      text-align: center;
+      font-family: inherit;
+    }
+    .kb-key:active { background: var(--accent); }
+
+    .feedback-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      display: none;
+    }
+    .feedback-box.ok { display: block; background: rgba(34,197,94,0.16); border: 1px solid var(--green); color: #bbf7d0; }
+    .feedback-box.err { display: block; background: rgba(239,68,68,0.16); border: 1px solid var(--red); color: #fecaca; }
+
+    /* ПОСТОЯННЫЕ */
+    .const-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .const-row:last-child { border-bottom: none; }
+    .const-sym { font-weight: 800; color: #93c5fd; font-size: 15px; min-width: 56px; }
+    .const-val { font-family: "Courier New", monospace; font-weight: 700; font-size: 13px; text-align: right; color: #fff; }
+
+    /* СТАТИСТИКА */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .stat-num { font-size: 25px; font-weight: 800; color: #fff; }
+    .stat-lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .topics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .topic-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .topic-tile:hover { background: var(--surface-hover); border-color: var(--accent); }
+
+    /* МОДАЛЬНОЕ ОКНО И ТОСТ */
+    .modal-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: calc(var(--nav-h) + 14px);
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      background: #232938;
+      border: 1px solid #3c4660;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 90;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ВЕРХНЯЯ ШАПКА (везде рабочая кнопка «← Назад», БЕЗ CE PRO) -->
+  <header id="topbar">
+    <div>
+      <button class="back-btn" onclick="goBack()" aria-label="Назад">← Назад</button>
+    </div>
+    <div class="screen-title" id="headerTitle">Сегодня</div>
+    <div class="streak-wrap">
+      <div class="badge-streak" title="Серия дней">🔥 <span id="topStreak">1</span></div>
+    </div>
+  </header>
+
+  <!-- ПРОКРУЧИВАЕМАЯ ОБЛАСТЬ -->
+  <main id="content">
+
+    <!-- 1. СЕГОДНЯ -->
+    <section id="view-today" class="view active">
+      <div class="card profile-card">
+        <div class="avatar" id="profileAvatar">У</div>
+        <div style="flex:1;min-width:0;">
+          <div class="profile-name" id="profileName">Ученик 11Б</div>
+          <div class="profile-meta" id="profileMeta">С 23.12.2026 • День 1</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:14px;font-weight:800;color:var(--orange);">🔥 <span id="cardStreak">1</span> дн.</div>
+          <div class="small muted">серия</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hero-top">
+          <div class="circle-counter">
+            <div class="num" id="todaySolved">0</div>
+            <div class="lbl">сегодня</div>
+          </div>
+          <div style="flex:1;">
+            <div style="font-size:15px;font-weight:800;margin-bottom:8px;" id="heroHeadline">Реши задания — укрепи серию</div>
+            <button class="btn btn-outline" onclick="startQuiz('quick')">Решить 1 задание</button>
+            <div class="small muted" style="margin-top:7px;">Цель: <span id="goalText">10</span> заданий в день</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="startQuiz('mcq10')">
+        Продолжить тренировку
+      </button>
+
+      <div class="section-title"><span>План на сегодня</span></div>
+
+      <div class="plan-item" onclick="startQuiz('mcq10')">
+        <div class="plan-tag tag-gold">10</div>
+        <div class="plan-body">
+          <div class="plan-title">10 формул подряд</div>
+          <div class="plan-sub">быстрая разминка по всем разделам</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="plan-item" onclick="startQuiz('si')">
+        <div class="plan-tag tag-blue">СИ</div>
+        <div class="plan-body">
+          <div class="plan-title">Перевод величин в СИ</div>
+          <div class="plan-sub">см³, дм³, мм³, л, мл → м³, км/ч, г/см³</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="plan-item" onclick="navigateTo('electrostatics')">
+        <div class="plan-tag tag-green">ЭЛ</div>
+        <div class="plan-body">
+          <div class="plan-title">Электростатика и схемы</div>
+          <div class="plan-sub">чистые формулы и 6 SVG-схем</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="plan-item" onclick="navigateTo('graphs')">
+        <div class="plan-tag tag-purple">ГР</div>
+        <div class="plan-body">
+          <div class="plan-title">Графики, правила и свойства</div>
+          <div class="plan-sub">x(t), v(t), изопроцессы, линзы, призма</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="section-title"><span>Работа над ошибками</span></div>
+
+      <div class="plan-item" onclick="startQuiz('mistakes')">
+        <div class="plan-tag tag-red">ОШ</div>
+        <div class="plan-body">
+          <div class="plan-title">Повторение моих ошибок</div>
+          <div class="plan-sub" id="todayMistakesSub">Ошибок в очереди: 0</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+    </section>
+
+    <!-- 2. ТЕМЫ -->
+    <section id="view-topics" class="view">
+      <div class="plan-item" onclick="navigateTo('electrostatics')">
+        <div class="plan-tag tag-green">⚡</div>
+        <div class="plan-body">
+          <div class="plan-title">Теория: Электростатика и схемы</div>
+          <div class="plan-sub">отдельные формулы, пояснения и 6 SVG-схем</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="plan-item" onclick="navigateTo('graphs')">
+        <div class="plan-tag tag-purple">📈</div>
+        <div class="plan-body">
+          <div class="plan-title">Графики, правила и свойства</div>
+          <div class="plan-sub">все SVG-графики и правила из PDF</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="plan-item" onclick="navigateTo('constants')">
+        <div class="plan-tag tag-gold">π</div>
+        <div class="plan-body">
+          <div class="plan-title">Физические постоянные</div>
+          <div class="plan-sub">все школьные константы с единицами СИ</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="section-title">
+        <span>Разделы школьной физики (15)</span>
+        <span class="small muted" id="totalFormulasBadge">408 формул</span>
+      </div>
+      <div class="topics-grid" id="topicsGrid"></div>
+    </section>
+
+    <!-- 3. ТЕОРИЯ: ЭЛЕКТРОСТАТИКА И СХЕМЫ -->
+    <section id="view-electrostatics" class="view">
+      <div class="card">
+        <div style="font-weight:800;font-size:16px;margin-bottom:4px;">Основные формулы электростатики</div>
+        <div class="small muted">Формула вынесена отдельно, пояснение — строго под ней.</div>
+
+        <div class="theory-formula-box">
+          F = k · <span class="frac"><span>|q<sub>1</sub> · q<sub>2</sub>|</span><span>ε · r<sup>2</sup></span></span>
+        </div>
+        <div class="theory-explain">
+          <b>Закон Кулона.</b> Сила взаимодействия двух точечных зарядов. k = 9·10⁹ Н·м²/Кл², ε — диэлектрическая проницаемость среды.
+        </div>
+
+        <div class="theory-formula-box">
+          E = <span class="frac"><span>F</span><span>q</span></span> = k · <span class="frac"><span>|q|</span><span>ε · r<sup>2</sup></span></span>
+        </div>
+        <div class="theory-explain">
+          <b>Напряжённость электрического поля.</b> Векторная силовая характеристика поля (Н/Кл = В/м).
+        </div>
+
+        <div class="theory-formula-box">
+          φ = <span class="frac"><span>W<sub>п</sub></span><span>q</span></span> = k · <span class="frac"><span>q</span><span>ε · r</span></span>
+        </div>
+        <div class="theory-explain">
+          <b>Потенциал поля.</b> Скалярная энергетическая характеристика поля (В).
+        </div>
+
+        <div class="theory-formula-box">
+          U = φ<sub>1</sub> − φ<sub>2</sub> = <span class="frac"><span>A</span><span>q</span></span> = E · d
+        </div>
+        <div class="theory-explain">
+          <b>Напряжение (разность потенциалов).</b> Последнее равенство справедливо для однородного поля.
+        </div>
+
+        <div class="theory-formula-box">
+          C = <span class="frac"><span>q</span><span>U</span></span> = <span class="frac"><span>ε · ε<sub>0</sub> · S</span><span>d</span></span>
+        </div>
+        <div class="theory-explain">
+          <b>Электроёмкость плоского конденсатора.</b> Измеряется в фарадах (Ф).
+        </div>
+
+        <div class="theory-formula-box">
+          W = <span class="frac"><span>C · U<sup>2</sup></span><span>2</span></span> = <span class="frac"><span>q<sup>2</sup></span><span>2C</span></span> = <span class="frac"><span>q · U</span><span>2</span></span>
+        </div>
+        <div class="theory-explain">
+          <b>Энергия заряженного конденсатора.</b> Выбирай формулу по постоянной величине (U при подключённом источнике, q при отключённом).
+        </div>
+      </div>
+
+      <div class="section-title"><span>6 наглядных SVG-схем и их разбор</span></div>
+
+      <!-- Схема 1 -->
+      <div class="scheme-card">
+        <div class="scheme-title">1. Последовательное соединение резисторов</div>
+        <div class="scheme-svg-wrap">
+          <svg viewBox="0 0 320 90">
+            <line x1="20" y1="45" x2="70" y2="45" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="70" y="31" width="62" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="101" y="50" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">R₁</text>
+            <line x1="132" y1="45" x2="188" y2="45" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="188" y="31" width="62" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="219" y="50" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">R₂</text>
+            <line x1="250" y1="45" x2="300" y2="45" stroke="#93c5fd" stroke-width="2.5"/>
+            <circle cx="20" cy="45" r="4" fill="#ff8a3d"/>
+            <circle cx="300" cy="45" r="4" fill="#ff8a3d"/>
+            <text x="20" y="25" fill="#ff8a3d" font-size="12" font-weight="bold" text-anchor="middle">A</text>
+            <text x="300" y="25" fill="#ff8a3d" font-size="12" font-weight="bold" text-anchor="middle">B</text>
+          </svg>
+        </div>
+        <div class="theory-formula-box">I = I<sub>1</sub> = I<sub>2</sub> &nbsp;&nbsp; U = U<sub>1</sub> + U<sub>2</sub> &nbsp;&nbsp; R = R<sub>1</sub> + R<sub>2</sub></div>
+        <ol class="scheme-steps">
+          <li>Между R₁ и R₂ <b>нет узлов разветвления</b> — весь ток идёт по одному пути.</li>
+          <li>Сила тока одинакова на обоих участках, а напряжения складываются.</li>
+        </ol>
+      </div>
+
+      <!-- Схема 2 -->
+      <div class="scheme-card">
+        <div class="scheme-title">2. Параллельное соединение резисторов</div>
+        <div class="scheme-svg-wrap">
+          <svg viewBox="0 0 320 120">
+            <line x1="25" y1="60" x2="80" y2="60" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="80" y1="28" x2="80" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="240" y1="28" x2="240" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="240" y1="60" x2="295" y2="60" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="80" y1="28" x2="128" y2="28" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="128" y="14" width="64" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="160" y="33" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">R₁</text>
+            <line x1="192" y1="28" x2="240" y2="28" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="80" y1="92" x2="128" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="128" y="78" width="64" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="160" y="97" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">R₂</text>
+            <line x1="192" y1="92" x2="240" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <circle cx="80" cy="60" r="4.5" fill="#ff8a3d"/>
+            <circle cx="240" cy="60" r="4.5" fill="#ff8a3d"/>
+            <text x="68" y="50" fill="#ff8a3d" font-size="12" font-weight="bold">A</text>
+            <text x="247" y="50" fill="#ff8a3d" font-size="12" font-weight="bold">B</text>
+          </svg>
+        </div>
+        <div class="theory-formula-box">U = U<sub>1</sub> = U<sub>2</sub> &nbsp;&nbsp; I = I<sub>1</sub> + I<sub>2</sub> &nbsp;&nbsp; <span class="frac"><span>1</span><span>R</span></span> = <span class="frac"><span>1</span><span>R<sub>1</sub></span></span> + <span class="frac"><span>1</span><span>R<sub>2</sub></span></span></div>
+        <ol class="scheme-steps">
+          <li>Оба конца каждого резистора подключены к одной и той же паре узлов <b>A</b> и <b>B</b>.</li>
+          <li>Для двух резисторов удобно: <b>R = (R₁·R₂)/(R₁+R₂)</b>.</li>
+        </ol>
+      </div>
+
+      <!-- Схема 3 -->
+      <div class="scheme-card">
+        <div class="scheme-title">3. Последовательное соединение конденсаторов</div>
+        <div class="scheme-svg-wrap">
+          <svg viewBox="0 0 320 90">
+            <line x1="25" y1="45" x2="98" y2="45" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="98" y1="22" x2="98" y2="68" stroke="#4ade80" stroke-width="3.5"/>
+            <line x1="112" y1="22" x2="112" y2="68" stroke="#4ade80" stroke-width="3.5"/>
+            <text x="105" y="16" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">C₁</text>
+            <line x1="112" y1="45" x2="208" y2="45" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="208" y1="22" x2="208" y2="68" stroke="#4ade80" stroke-width="3.5"/>
+            <line x1="222" y1="22" x2="222" y2="68" stroke="#4ade80" stroke-width="3.5"/>
+            <text x="215" y="16" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">C₂</text>
+            <line x1="222" y1="45" x2="295" y2="45" stroke="#86efac" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div class="theory-formula-box">q = q<sub>1</sub> = q<sub>2</sub> &nbsp;&nbsp; U = U<sub>1</sub> + U<sub>2</sub> &nbsp;&nbsp; <span class="frac"><span>1</span><span>C</span></span> = <span class="frac"><span>1</span><span>C<sub>1</sub></span></span> + <span class="frac"><span>1</span><span>C<sub>2</sub></span></span></div>
+        <ol class="scheme-steps">
+          <li>Внутренние обкладки изолированы — на обоих конденсаторах одинаковый заряд <b>q</b>.</li>
+          <li>Общая ёмкость <b>уменьшается</b> (считается обратно резисторам).</li>
+        </ol>
+      </div>
+
+      <!-- Схема 4 -->
+      <div class="scheme-card">
+        <div class="scheme-title">4. Параллельное соединение конденсаторов</div>
+        <div class="scheme-svg-wrap">
+          <svg viewBox="0 0 320 120">
+            <line x1="25" y1="60" x2="85" y2="60" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="85" y1="28" x2="85" y2="92" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="235" y1="28" x2="235" y2="92" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="235" y1="60" x2="295" y2="60" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="85" y1="28" x2="152" y2="28" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="152" y1="12" x2="152" y2="44" stroke="#4ade80" stroke-width="3.5"/>
+            <line x1="166" y1="12" x2="166" y2="44" stroke="#4ade80" stroke-width="3.5"/>
+            <text x="159" y="56" fill="#fff" font-size="12" font-weight="bold" text-anchor="middle">C₁</text>
+            <line x1="166" y1="28" x2="235" y2="28" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="85" y1="92" x2="152" y2="92" stroke="#86efac" stroke-width="2.5"/>
+            <line x1="152" y1="76" x2="152" y2="108" stroke="#4ade80" stroke-width="3.5"/>
+            <line x1="166" y1="76" x2="166" y2="108" stroke="#4ade80" stroke-width="3.5"/>
+            <text x="159" y="72" fill="#fff" font-size="12" font-weight="bold" text-anchor="middle">C₂</text>
+            <line x1="166" y1="92" x2="235" y2="92" stroke="#86efac" stroke-width="2.5"/>
+          </svg>
+        </div>
+        <div class="theory-formula-box">U = U<sub>1</sub> = U<sub>2</sub> &nbsp;&nbsp; q = q<sub>1</sub> + q<sub>2</sub> &nbsp;&nbsp; C = C<sub>1</sub> + C<sub>2</sub></div>
+        <ol class="scheme-steps">
+          <li>Напряжение на обеих ветвях одинаковое.</li>
+          <li>Общая ёмкость <b>увеличивается</b>.</li>
+        </ol>
+      </div>
+
+      <!-- Схема 5 -->
+      <div class="scheme-card">
+        <div class="scheme-title">5. Смешанная схема: «свёртывание» по узлам</div>
+        <div class="scheme-svg-wrap">
+          <svg viewBox="0 0 320 120">
+            <line x1="15" y1="60" x2="50" y2="60" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="50" y="46" width="52" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="76" y="65" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">R₁</text>
+            <line x1="102" y1="60" x2="140" y2="60" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="140" y1="28" x2="140" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="255" y1="28" x2="255" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="255" y1="60" x2="305" y2="60" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="140" y1="28" x2="172" y2="28" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="172" y="14" width="52" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="198" y="33" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">R₂</text>
+            <line x1="224" y1="28" x2="255" y2="28" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="140" y1="92" x2="172" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="172" y="78" width="52" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="198" y="97" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">R₃</text>
+            <line x1="224" y1="92" x2="255" y2="92" stroke="#93c5fd" stroke-width="2.5"/>
+            <circle cx="140" cy="60" r="4" fill="#ff8a3d"/>
+            <circle cx="255" cy="60" r="4" fill="#ff8a3d"/>
+          </svg>
+        </div>
+        <div class="theory-formula-box">R<sub>общ</sub> = R<sub>1</sub> + <span class="frac"><span>R<sub>2</sub> · R<sub>3</sub></span><span>R<sub>2</sub> + R<sub>3</sub></span></span></div>
+        <ol class="scheme-steps">
+          <li>Сначала «сверни» параллельный участок <b>R₂ ∥ R₃</b> в один резистор <b>R₂₃</b>.</li>
+          <li>Затем сложи последовательно: <b>R₁ + R₂₃</b>.</li>
+        </ol>
+      </div>
+
+      <!-- Схема 6 -->
+      <div class="scheme-card">
+        <div class="scheme-title">6. Перемычка, амперметр (A) и вольтметр (V)</div>
+        <div class="scheme-svg-wrap">
+          <svg viewBox="0 0 320 125">
+            <line x1="18" y1="65" x2="55" y2="65" stroke="#93c5fd" stroke-width="2.5"/>
+            <circle cx="72" cy="65" r="16" fill="#182235" stroke="#4ade80" stroke-width="2.5"/>
+            <text x="72" y="70" fill="#4ade80" font-size="14" font-weight="bold" text-anchor="middle">A</text>
+            <line x1="88" y1="65" x2="122" y2="65" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="122" y="51" width="52" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="148" y="70" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">R₁</text>
+            <line x1="174" y1="65" x2="210" y2="65" stroke="#93c5fd" stroke-width="2.5"/>
+            <rect x="210" y="51" width="52" height="28" rx="4" fill="#182235" stroke="#60a5fa" stroke-width="2.5"/>
+            <text x="236" y="70" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">R₂</text>
+            <line x1="262" y1="65" x2="302" y2="65" stroke="#93c5fd" stroke-width="2.5"/>
+            <line x1="108" y1="65" x2="108" y2="22" stroke="#f5b942" stroke-width="2"/>
+            <line x1="188" y1="65" x2="188" y2="22" stroke="#f5b942" stroke-width="2"/>
+            <line x1="108" y1="22" x2="132" y2="22" stroke="#f5b942" stroke-width="2"/>
+            <line x1="164" y1="22" x2="188" y2="22" stroke="#f5b942" stroke-width="2"/>
+            <circle cx="148" cy="22" r="15" fill="#182235" stroke="#f5b942" stroke-width="2.5"/>
+            <text x="148" y="27" fill="#f5b942" font-size="13" font-weight="bold" text-anchor="middle">V</text>
+            <line x1="196" y1="65" x2="196" y2="108" stroke="#f87171" stroke-width="2.5" stroke-dasharray="5,3"/>
+            <line x1="196" y1="108" x2="276" y2="108" stroke="#f87171" stroke-width="2.5" stroke-dasharray="5,3"/>
+            <line x1="276" y1="108" x2="276" y2="65" stroke="#f87171" stroke-width="2.5" stroke-dasharray="5,3"/>
+            <text x="236" y="102" fill="#f87171" font-size="11" font-weight="bold" text-anchor="middle">перемычка</text>
+          </svg>
+        </div>
+        <ol class="scheme-steps">
+          <li><b>Идеальный амперметр (A):</b> R<sub>A</sub> = 0 → заменяем обычным проводом.</li>
+          <li><b>Идеальный вольтметр (V):</b> R<sub>V</sub> = ∞ → мысленно убираем из схемы.</li>
+          <li><b>Перемычка:</b> соединяет концы <b>R₂</b> напрямую → R₂ закорочен, <b>R<sub>общ</sub> = R₁</b>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 4. ГРАФИКИ, ПРАВИЛА И СВОЙСТВА -->
+    <section id="view-graphs" class="view">
+      <div class="chips-scroll" id="graphChips"></div>
+      <div id="graphsList"></div>
+    </section>
+
+    <!-- 5. ФИЗИЧЕСКИЕ ПОСТОЯННЫЕ -->
+    <section id="view-constants" class="view">
+      <input type="text" class="search-input" id="constSearch" placeholder="Поиск постоянной..." oninput="renderConstants()" />
+      <div class="card" id="constantsList"></div>
+    </section>
+
+    <!-- 6. ФОРМУЛЫ -->
+    <section id="view-formulas" class="view">
+      <div class="tabs-row">
+        <div class="tab-pill active" id="modeListBtn" onclick="setFormulaViewMode('list')">Справочник</div>
+        <div class="tab-pill" id="modeCardBtn" onclick="setFormulaViewMode('cards')">Карточки</div>
+      </div>
+
+      <input type="text" class="search-input" id="formulaSearch" placeholder="Поиск формулы или раздела..." oninput="renderFormulas()" />
+      <div class="chips-scroll" id="categoryChips"></div>
+
+      <div class="card-row" style="margin-bottom:10px;">
+        <button class="btn btn-outline btn-sm" id="favFilterBtn" onclick="toggleFavFilter()">☆ Избранное</button>
+        <div class="small muted" id="formulasCount">0 формул</div>
+      </div>
+
+      <div id="formulasList"></div>
+
+      <div id="flashcardsWrap" style="display:none;">
+        <div class="small muted" style="text-align:center;" id="fcCounter">1 / 1</div>
+        <div class="flashcard" onclick="flipFlashcard()">
+          <span class="badge-cat" id="fcCat">Раздел</span>
+          <div id="fcFront" style="font-size:19px;font-weight:800;margin-top:10px;">Название</div>
+          <div id="fcBack" class="formula-math" style="display:none;font-size:23px;margin-top:12px;">Формула</div>
+          <div class="small muted" style="margin-top:16px;" id="fcTip">Нажми, чтобы перевернуть</div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-outline" onclick="stepFlashcard(-1)">← Назад</button>
+          <button class="btn btn-primary" onclick="stepFlashcard(1)">Дальше →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. ТЕСТЫ -->
+    <section id="view-tests" class="view">
+      <div id="testsMenu">
+        <div class="card" style="padding:12px 14px;">
+          <label class="small muted" for="testSectionSelect" style="display:block;margin-bottom:6px;">Раздел для выбора из 4 / ввода:</label>
+          <select id="testSectionSelect" class="select-input" style="margin-bottom:0;"></select>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('mcq10')">
+          <div class="mode-icon">🎯</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Выбор из 4 вариантов</div>
+            <div class="small muted">Выбери правильную формулу (10 вопросов)</div>
+          </div>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('input')">
+          <div class="mode-icon">⌨️</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Самостоятельный ввод формулы</div>
+            <div class="small muted">С экранной клавиатурой символов α, β, Δ, ρ, μ, π…</div>
+          </div>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('si')">
+          <div class="mode-icon">📐</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Перевод величин в СИ</div>
+            <div class="small muted">Акцент на м³, л, мл, см³, мм³, дм³, км/ч, г/см³, кПа</div>
+          </div>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('exam')">
+          <div class="mode-icon">📝</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Пробный экзамен (15 вопросов)</div>
+            <div class="small muted">Смешанный тест с таймером и итоговой оценкой</div>
+          </div>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('mistakes')">
+          <div class="mode-icon">🛠️</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Работа над ошибками</div>
+            <div class="small muted" id="testsMistakesText">Ошибок в очереди: 0</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="quizArea" style="display:none;">
+        <div class="card-row" style="margin-bottom:10px;">
+          <button class="btn btn-outline btn-sm" onclick="closeQuiz()">← К режимам</button>
+          <div class="small muted" id="quizCounter">1 / 10</div>
+          <div class="small" style="font-weight:800;color:var(--orange);" id="quizTimer"></div>
+        </div>
+        <div class="progress-bar" style="margin-bottom:12px;">
+          <div class="progress-fill" id="quizProgress" style="width:10%"></div>
+        </div>
+        <div class="card">
+          <span class="badge-cat" id="quizCat">Раздел</span>
+          <div style="font-size:17px;font-weight:800;margin:8px 0 4px;" id="quizQuestion">Вопрос</div>
+          <div class="small muted" id="quizHint"></div>
+          <div class="options-list" id="quizOptions"></div>
+          <div id="quizInputWrap" style="display:none;">
+            <input type="text" class="formula-input" id="quizInput" placeholder="Например: F=ma" autocomplete="off" />
+            <div class="virt-kb" id="virtKb"></div>
+            <div style="display:flex;gap:8px;margin-top:12px;">
+              <button class="btn btn-primary" style="flex:1;" onclick="submitInputAnswer()">Проверить</button>
+              <button class="btn btn-outline" style="width:auto;" onclick="revealInputAnswer()">Ответ</button>
+            </div>
+          </div>
+          <div class="feedback-box" id="quizFeedback"></div>
+          <button class="btn btn-primary" id="quizNextBtn" style="display:none;margin-top:12px;" onclick="nextQuestion()">Дальше →</button>
+        </div>
+      </div>
+
+      <div id="quizResult" style="display:none;">
+        <div class="card" style="text-align:center;padding:24px 16px;">
+          <div style="font-size:44px;margin-bottom:8px;" id="resEmoji">🏆</div>
+          <h2 style="font-size:21px;font-weight:800;">Завершено!</h2>
+          <p class="muted" id="resSub" style="margin:6px 0 16px;"></p>
+          <div class="stats-grid" style="text-align:left;">
+            <div class="stat-box">
+              <div class="stat-num" id="resScore" style="color:var(--green);">0/0</div>
+              <div class="stat-lbl">Правильных</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-num" id="resPct" style="color:var(--accent);">0%</div>
+              <div class="stat-lbl">Точность</div>
+            </div>
+          </div>
+          <div id="resMistakesList" style="text-align:left;margin:12px 0;"></div>
+          <button class="btn btn-primary" onclick="closeQuiz()">Вернуться к тестам</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. ПРОГРЕСС -->
+    <section id="view-progress" class="view">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="stTotalSolved">0</div>
+          <div class="stat-lbl">Всего ответов</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stAccuracy" style="color:var(--green);">0%</div>
+          <div class="stat-lbl">Точность</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stTestsDone" style="color:var(--purple);">0</div>
+          <div class="stat-lbl">Пройдено тестов</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stLearned" style="color:var(--accent);">0</div>
+          <div class="stat-lbl">Изучено формул</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:800;margin-bottom:10px;">Прогресс по разделам</div>
+        <div id="sectionProgressList"></div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:800;margin-bottom:8px;">Текущие ошибки</div>
+        <div id="progressMistakesList" class="small muted">Ошибок пока нет.</div>
+      </div>
+    </section>
+
+    <!-- 9. НАСТРОЙКИ -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <label class="small muted" for="settingName" style="display:block;margin-bottom:6px;">Имя пользователя</label>
+        <input type="text" class="search-input" id="settingName" style="margin-bottom:8px;" />
+        <button class="btn btn-primary" onclick="saveName()">Сохранить имя</button>
+      </div>
+
+      <div class="card">
+        <div class="small muted" style="margin-bottom:8px;">Цель на день (заданий)</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline goal-btn" data-goal="5" onclick="setDailyGoal(5)">5</button>
+          <button class="btn btn-outline goal-btn" data-goal="10" onclick="setDailyGoal(10)">10</button>
+          <button class="btn btn-outline goal-btn" data-goal="20" onclick="setDailyGoal(20)">20</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="small muted">Дата регистрации</div>
+        <div id="settingRegDate" style="font-weight:700;margin-top:4px;">23.12.2026</div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn btn-outline" onclick="clearMistakes()">Очистить список ошибок</button>
+        <button class="btn btn-danger" onclick="openResetModal()">Сбросить весь прогресс</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- НИЖНЯЯ ПАНЕЛЬ (6 КНОПОК) -->
+  <nav id="bottom-nav">
+    <button class="nav-btn active" data-view="today" onclick="navigateTo('today')">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Сегодня</span>
+    </button>
+    <button class="nav-btn" data-view="topics" onclick="navigateTo('topics')">
+      <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <span>Темы</span>
+    </button>
+    <button class="nav-btn" data-view="formulas" onclick="navigateTo('formulas')">
+      <svg viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></svg>
+      <span>Формулы</span>
+    </button>
+    <button class="nav-btn" data-view="tests" onclick="navigateTo('tests')">
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Тесты</span>
+    </button>
+    <button class="nav-btn" data-view="progress" onclick="navigateTo('progress')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      <span>Прогресс</span>
+    </button>
+    <button class="nav-btn" data-view="settings" onclick="navigateTo('settings')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Настройки</span>
+    </button>
+  </nav>
+
+  <!-- КАСТОМНОЕ МОДАЛЬНОЕ ОКНО СБРОСА -->
+  <div class="modal-backdrop" id="resetModal">
+    <div class="modal-box">
+      <h3 style="font-size:17px;font-weight:800;margin-bottom:8px;">Сбросить весь прогресс?</h3>
+      <p class="muted" style="margin-bottom:16px;">Все ответы, серия, ошибки и статистика будут удалены без возможности восстановления.</p>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline" onclick="closeResetModal()">Отмена</button>
+        <button class="btn btn-danger" onclick="confirmResetAll()">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Готово</div>
+</div>
+
+<script>
+// ==================== 15 РАЗДЕЛОВ И РОВНО 408 ФОРМУЛ ====================
+const SECTIONS = [
+  'Кинематика', 'Динамика', 'Гидростатика', 'Законы сохранения в механике',
+  'Молекулярная физика', 'Термодинамика', 'Электростатика',
+  'Электрический ток', 'Магнетизм', 'Механические колебания и волны',
+  'Электромагнитные колебания', 'Оптика', 'Атомная и ядерная физика',
+  'Основы СТО', 'Бонусы'
+];
+
+const FORMULAS = [
+  // 1. Кинематика (33 формулы)
+  { id:'k1', cat:'Кинематика', name:'Координата при равномерном движении', raw:'x=x0+vxt', html:'x = x<sub>0</sub> + v<sub>x</sub>t' },
+  { id:'k2', cat:'Кинематика', name:'Скорость равномерного движения', raw:'v=s/t', html:'v = <span class="frac"><span>s</span><span>t</span></span>' },
+  { id:'k3', cat:'Кинематика', name:'Средняя скорость пути', raw:'vср=Lобщ/tобщ', html:'v<sub>ср</sub> = <span class="frac"><span>L<sub>1</sub> + L<sub>2</sub> + …</span><span>t<sub>1</sub> + t<sub>2</sub> + …</span></span>' },
+  { id:'k4', cat:'Кинематика', name:'Средняя скорость перемещения', raw:'vср=Δr/Δt', html:'v<sub>ср</sub> = <span class="frac"><span>Δr⃗</span><span>Δt</span></span>' },
+  { id:'k5', cat:'Кинематика', name:'Средняя скорость при равноускоренном движении', raw:'vср=(v+v0)/2', html:'v<sub>ср</sub> = <span class="frac"><span>v + v<sub>0</sub></span><span>2</span></span>' },
+  { id:'k6', cat:'Кинематика', name:'Ускорение тела (определение)', raw:'a=(v-v0)/Δt', html:'a = <span class="frac"><span>v − v<sub>0</sub></span><span>Δt</span></span>' },
+  { id:'k7', cat:'Кинематика', name:'Мгновенная скорость при равноускоренном движении', raw:'v=v0+at', html:'v = v<sub>0</sub> + at' },
+  { id:'k8', cat:'Кинематика', name:'Перемещение при равноускоренном движении', raw:'S=v0t+at²/2', html:'S = v<sub>0</sub>t + <span class="frac"><span>at²</span><span>2</span></span>' },
+  { id:'k9', cat:'Кинематика', name:'Перемещение без времени', raw:'S=(v²-v0²)/(2a)', html:'S = <span class="frac"><span>v² − v<sub>0</sub>²</span><span>2a</span></span>' },
+  { id:'k10', cat:'Кинематика', name:'Перемещение без ускорения', raw:'S=(v+v0)t/2', html:'S = <span class="frac"><span>v + v<sub>0</sub></span><span>2</span></span>·t' },
+  { id:'k11', cat:'Кинематика', name:'Координата при равноускоренном движении', raw:'x=x0+v0t+at²/2', html:'x = x<sub>0</sub> + v<sub>0</sub>t + <span class="frac"><span>at²</span><span>2</span></span>' },
+  { id:'k12', cat:'Кинематика', name:'Скорость падения с высоты h', raw:'v=√(2gh)', html:'v = <span class="sqrt">√<span class="sqrt-body">2gh</span></span>' },
+  { id:'k13', cat:'Кинематика', name:'Время падения с высоты h', raw:'t=√(2h/g)', html:'t<sub>пад</sub> = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>2h</span><span>g</span></span></span></span>' },
+  { id:'k14', cat:'Кинематика', name:'Макс. высота (бросок вертикально вверх)', raw:'h=v0²/(2g)', html:'h<sub>max</sub> = <span class="frac"><span>v<sub>0</sub>²</span><span>2g</span></span>' },
+  { id:'k15', cat:'Кинематика', name:'Время подъёма (бросок вверх)', raw:'t=v0/g', html:'t<sub>под</sub> = <span class="frac"><span>v<sub>0</sub></span><span>g</span></span>' },
+  { id:'k16', cat:'Кинематика', name:'Полное время полёта (бросок вверх)', raw:'t=2v0/g', html:'t<sub>пол</sub> = <span class="frac"><span>2v<sub>0</sub></span><span>g</span></span>' },
+  { id:'k17', cat:'Кинематика', name:'Тормозной путь', raw:'S=v0²/(2a)', html:'S<sub>торм</sub> = <span class="frac"><span>v<sub>0</sub>²</span><span>2a</span></span>' },
+  { id:'k18', cat:'Кинематика', name:'Дальность горизонтального броска', raw:'S=v0√(2H/g)', html:'S = v<sub>0</sub><span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>2H</span><span>g</span></span></span></span>' },
+  { id:'k19', cat:'Кинематика', name:'Время падения (горизонтальный бросок)', raw:'t=√(2H/g)', html:'t<sub>пад</sub> = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>2H</span><span>g</span></span></span></span>' },
+  { id:'k20', cat:'Кинематика', name:'Полная скорость (горизонтальный бросок)', raw:'v=√(v0²+(gt)²)', html:'v = <span class="sqrt">√<span class="sqrt-body">v<sub>0</sub>² + (gt)²</span></span>' },
+  { id:'k21', cat:'Кинематика', name:'Угол наклона скорости к горизонту', raw:'tgβ=gt/v0', html:'tgβ = <span class="frac"><span>gt</span><span>v<sub>0</sub></span></span>' },
+  { id:'k22', cat:'Кинематика', name:'Угловая скорость (определение)', raw:'ω=Δφ/Δt', html:'ω = <span class="frac"><span>Δφ</span><span>Δt</span></span>' },
+  { id:'k23', cat:'Кинематика', name:'Период через число оборотов и время', raw:'T=t/N', html:'T = <span class="frac"><span>t</span><span>N</span></span>' },
+  { id:'k24', cat:'Кинематика', name:'Частота через число оборотов и время', raw:'ν=N/t', html:'ν = <span class="frac"><span>N</span><span>t</span></span>' },
+  { id:'k25', cat:'Кинематика', name:'Взаимосвязь периода и частоты', raw:'T=1/ν', html:'T = <span class="frac"><span>1</span><span>ν</span></span> (Tν = 1)' },
+  { id:'k26', cat:'Кинематика', name:'Взаимосвязь угловой скорости и частоты', raw:'ω=2πν', html:'ω = 2πν' },
+  { id:'k27', cat:'Кинематика', name:'Связь линейной и угловой скоростей', raw:'v=ωR', html:'v = ωR' },
+  { id:'k28', cat:'Кинематика', name:'Связь угловой скорости и периода', raw:'ω=2π/T', html:'ω = <span class="frac"><span>2π</span><span>T</span></span>' },
+  { id:'k29', cat:'Кинематика', name:'Линейная скорость через период', raw:'v=2πR/T', html:'v = <span class="frac"><span>2πR</span><span>T</span></span>' },
+  { id:'k30', cat:'Кинематика', name:'Линейная скорость через частоту', raw:'v=2πRν', html:'v = 2πRν' },
+  { id:'k31', cat:'Кинематика', name:'Центростремительное ускорение (без ω)', raw:'a=v²/R', html:'a<sub>ц</sub> = <span class="frac"><span>v²</span><span>R</span></span>' },
+  { id:'k32', cat:'Кинематика', name:'Центростремительное ускорение (без v)', raw:'a=ω²R', html:'a<sub>ц</sub> = ω²R' },
+  { id:'k33', cat:'Кинематика', name:'Центростремительное ускорение (без R)', raw:'a=vω', html:'a<sub>ц</sub> = vω' },
+
+  // 2. Динамика (33 формулы)
+  { id:'d1', cat:'Динамика', name:'Второй закон Ньютона', raw:'F=ma', html:'F⃗ = ma⃗' },
+  { id:'d2', cat:'Динамика', name:'Равнодействующая сила', raw:'F=F1+F2', html:'F⃗ = F⃗<sub>1</sub> + F⃗<sub>2</sub> + …' },
+  { id:'d3', cat:'Динамика', name:'Второй закон Ньютона в проекциях', raw:'Fx=max', html:'F<sub>1x</sub> + F<sub>2x</sub> + … = ma<sub>x</sub>' },
+  { id:'d4', cat:'Динамика', name:'Третий закон Ньютона', raw:'F12=-F21', html:'F⃗<sub>12</sub> = −F⃗<sub>21</sub>' },
+  { id:'d5', cat:'Динамика', name:'Сила тяжести', raw:'F=mg', html:'F<sub>т</sub> = mg' },
+  { id:'d6', cat:'Динамика', name:'Сила трения скольжения', raw:'F=μN', html:'F<sub>тр</sub> = μN' },
+  { id:'d7', cat:'Динамика', name:'Сила трения на наклонной плоскости', raw:'F=μmgcosα', html:'F<sub>тр</sub> = μmg·cosα' },
+  { id:'d8', cat:'Динамика', name:'Трение (тянут под углом α над горизонтом)', raw:'F=μ(mg-Fsinα)', html:'F<sub>тр</sub> = μ(mg − F·sinα)' },
+  { id:'d9', cat:'Динамика', name:'Трение (тянут под углом α под горизонтом)', raw:'F=μ(mg+Fsinα)', html:'F<sub>тр</sub> = μ(mg + F·sinα)' },
+  { id:'d10', cat:'Динамика', name:'Ускорение спуска по наклонной плоскости', raw:'a=g(sinα-μcosα)', html:'a = g(sinα − μ·cosα)' },
+  { id:'d11', cat:'Динамика', name:'Ускорение подъёма по наклонной плоскости', raw:'a=g(sinα+μcosα)', html:'a = g(sinα + μ·cosα)' },
+  { id:'d12', cat:'Динамика', name:'Сила упругости (закон Гука)', raw:'F=kx', html:'F<sub>упр</sub> = kx' },
+  { id:'d13', cat:'Динамика', name:'Параллельное соединение пружин', raw:'k=k1+k2', html:'k = k<sub>1</sub> + k<sub>2</sub> + …' },
+  { id:'d14', cat:'Динамика', name:'Последовательное соединение пружин', raw:'1/k=1/k1+1/k2', html:'<span class="frac"><span>1</span><span>k</span></span> = <span class="frac"><span>1</span><span>k<sub>1</sub></span></span> + <span class="frac"><span>1</span><span>k<sub>2</sub></span></span> + …' },
+  { id:'d15', cat:'Динамика', name:'Вес тела (определение по 3 закону Ньютона)', raw:'P=-N', html:'P⃗ = −N⃗ (или −T⃗)' },
+  { id:'d16', cat:'Динамика', name:'Вес (тянут под углом α над горизонтом)', raw:'P=mg-Fsinα', html:'P = mg − F·sinα' },
+  { id:'d17', cat:'Динамика', name:'Вес (тянут под углом α под горизонтом)', raw:'P=mg+Fsinα', html:'P = mg + F·sinα' },
+  { id:'d18', cat:'Динамика', name:'Вес в лифте (ускорение вверх)', raw:'P=m(g+a)', html:'P = m(g + a)' },
+  { id:'d19', cat:'Динамика', name:'Вес в лифте (ускорение вниз)', raw:'P=m(g-a)', html:'P = m(g − a)' },
+  { id:'d20', cat:'Динамика', name:'Вес при горизонтальном ускорении', raw:'P=m√(g²+a²)', html:'P = m<span class="sqrt">√<span class="sqrt-body">g² + a²</span></span>' },
+  { id:'d21', cat:'Динамика', name:'Вес в нижней точке мёртвой петли', raw:'P=m(g+v²/R)', html:'P = m(g + <span class="frac"><span>v²</span><span>R</span></span>)' },
+  { id:'d22', cat:'Динамика', name:'Вес в верхней точке мёртвой петли', raw:'P=m(v²/R-g)', html:'P = m(<span class="frac"><span>v²</span><span>R</span></span> − g)' },
+  { id:'d23', cat:'Динамика', name:'Перегрузка (определение)', raw:'n=P/(mg)', html:'n = <span class="frac"><span>P</span><span>mg</span></span>' },
+  { id:'d24', cat:'Динамика', name:'Закон всемирного тяготения', raw:'F=GMm/R²', html:'F = G<span class="frac"><span>Mm</span><span>R²</span></span>' },
+  { id:'d25', cat:'Динамика', name:'Ускорение свободного падения на планете', raw:'g=GM/R²', html:'g = G<span class="frac"><span>M</span><span>R²</span></span>' },
+  { id:'d26', cat:'Динамика', name:'Ускорение свободного падения на высоте h', raw:'g=GM/(R+h)²', html:'g<sub>h</sub> = G<span class="frac"><span>M</span><span>(R + h)²</span></span>' },
+  { id:'d27', cat:'Динамика', name:'Скорость спутника на высоте h', raw:'v=√(GM/(R+h))', html:'v = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>GM</span><span>R + h</span></span></span></span>' },
+  { id:'d28', cat:'Динамика', name:'Первая космическая скорость', raw:'v1=√(gR)', html:'v<sub>1</sub> = <span class="sqrt">√<span class="sqrt-body">gR</span></span>' },
+  { id:'d29', cat:'Динамика', name:'Третий закон Кеплера', raw:'T1²/T2²=R1³/R2³', html:'<span class="frac"><span>T<sub>1</sub>²</span><span>T<sub>2</sub>²</span></span> = <span class="frac"><span>R<sub>1</sub>³</span><span>R<sub>2</sub>³</span></span>' },
+  { id:'d30', cat:'Динамика', name:'Сила сопротивления воздуха (~v²)', raw:'F=kv²', html:'F<sub>сопр</sub> = kv²' },
+  { id:'d31', cat:'Динамика', name:'Мин. скорость в верхней точке (нить)', raw:'v=√(gR)', html:'v<sub>min</sub> = <span class="sqrt">√<span class="sqrt-body">gR</span></span>' },
+  { id:'d32', cat:'Динамика', name:'Макс. нагрузка на стержень внизу', raw:'T=mg+mv²/R', html:'T = mg + <span class="frac"><span>mv²</span><span>R</span></span>' },
+  { id:'d33', cat:'Динамика', name:'Давление на выпуклый мост', raw:'N=m(g-v²/R)', html:'N = m(g − <span class="frac"><span>v²</span><span>R</span></span>)' },
+
+  // 3. Гидростатика (16 формул)
+  { id:'h1', cat:'Гидростатика', name:'Сила Архимеда', raw:'F=ρgV', html:'F<sub>A</sub> = ρ<sub>ж</sub>gV<sub>погр</sub>' },
+  { id:'h2', cat:'Гидростатика', name:'Плотность вещества', raw:'ρ=m/V', html:'ρ = <span class="frac"><span>m</span><span>V</span></span>' },
+  { id:'h3', cat:'Гидростатика', name:'Давление произвольной силы', raw:'p=F/S', html:'p = <span class="frac"><span>F</span><span>S</span></span>' },
+  { id:'h4', cat:'Гидростатика', name:'Гидростатическое давление столба жидкости', raw:'p=ρgh', html:'p = ρgh' },
+  { id:'h5', cat:'Гидростатика', name:'Давление на глубине h в открытом сосуде', raw:'p=p0+ρgh', html:'p = p<sub>0</sub> + ρgh' },
+  { id:'h6', cat:'Гидростатика', name:'Давление силы под углом α к поверхности', raw:'p=Fsinα/S', html:'p = <span class="frac"><span>F·sinα</span><span>S</span></span>' },
+  { id:'h7', cat:'Гидростатика', name:'Сила давления жидкости на дно сосуда', raw:'F=ρghS', html:'F<sub>дна</sub> = ρghS' },
+  { id:'h8', cat:'Гидростатика', name:'Сила давления жидкости на боковую стенку', raw:'F=ρghS/2', html:'F<sub>стенки</sub> = <span class="frac"><span>ρghS</span><span>2</span></span>' },
+  { id:'h9', cat:'Гидростатика', name:'Гидравлический пресс (через площади)', raw:'F1/F2=S1/S2', html:'<span class="frac"><span>F<sub>1</sub></span><span>F<sub>2</sub></span></span> = <span class="frac"><span>S<sub>1</sub></span><span>S<sub>2</sub></span></span>' },
+  { id:'h10', cat:'Гидростатика', name:'Гидравлический пресс (через перемещения)', raw:'F1h1=F2h2', html:'F<sub>1</sub>h<sub>1</sub> = F<sub>2</sub>h<sub>2</sub>' },
+  { id:'h11', cat:'Гидростатика', name:'Равенство объёмов в гидравлическом прессе', raw:'S1h1=S2h2', html:'S<sub>1</sub>h<sub>1</sub> = S<sub>2</sub>h<sub>2</sub>' },
+  { id:'h12', cat:'Гидростатика', name:'Вес тела на нити в жидкости', raw:'P=mg(1-ρж/ρт)', html:'P = mg(1 − <span class="frac"><span>ρ<sub>ж</sub></span><span>ρ<sub>т</sub></span></span>)' },
+  { id:'h13', cat:'Гидростатика', name:'Вес тела, лежащего на дне в жидкости', raw:'P=mg(1-ρж/ρт)', html:'P<sub>дна</sub> = mg(1 − <span class="frac"><span>ρ<sub>ж</sub></span><span>ρ<sub>т</sub></span></span>)' },
+  { id:'h14', cat:'Гидростатика', name:'Сумма сил давления жидкости на тело', raw:'F=FA', html:'ΣF⃗<sub>давл</sub> = F⃗<sub>A</sub>' },
+  { id:'h15', cat:'Гидростатика', name:'КПД неидеального гидравлического пресса', raw:'η=F1h1/(F2h2)', html:'η = <span class="frac"><span>F<sub>1</sub>h<sub>1</sub></span><span>F<sub>2</sub>h<sub>2</sub></span></span>' },
+  { id:'h16', cat:'Гидростатика', name:'Условие плавания тел', raw:'Vпогр/V=ρт/ρж', html:'<span class="frac"><span>V<sub>погр</sub></span><span>V</span></span> = <span class="frac"><span>ρ<sub>тела</sub></span><span>ρ<sub>ж</sub></span></span>' },
+
+  // 4. Законы сохранения в механике (34 формулы)
+  { id:'z1', cat:'Законы сохранения в механике', name:'Работа силы (определение)', raw:'A=FScosα', html:'A = FS·cosα' },
+  { id:'z2', cat:'Законы сохранения в механике', name:'Работа силы тяжести (движение вверх)', raw:'A=-mgH', html:'A = −mgH' },
+  { id:'z3', cat:'Законы сохранения в механике', name:'Работа силы тяжести (движение вниз)', raw:'A=mgH', html:'A = mgH' },
+  { id:'z4', cat:'Законы сохранения в механике', name:'Работа силы упругости', raw:'A=-kx²/2', html:'A = −<span class="frac"><span>kx²</span><span>2</span></span>' },
+  { id:'z5', cat:'Законы сохранения в механике', name:'Работа силы трения', raw:'A=-μNS', html:'A = −μNS' },
+  { id:'z6', cat:'Законы сохранения в механике', name:'Работа нормальной реакции опоры', raw:'A=0', html:'A<sub>N</sub> = NS·cos90° = 0' },
+  { id:'z7', cat:'Законы сохранения в механике', name:'Мощность (определение)', raw:'P=A/t', html:'P = <span class="frac"><span>A</span><span>t</span></span>' },
+  { id:'z8', cat:'Законы сохранения в механике', name:'Мгновенная мощность', raw:'P=Fvcosα', html:'P = Fv·cosα' },
+  { id:'z9', cat:'Законы сохранения в механике', name:'Средняя мощность', raw:'P=ΣA/Σt', html:'P<sub>ср</sub> = <span class="frac"><span>A<sub>1</sub> + A<sub>2</sub> + …</span><span>t<sub>1</sub> + t<sub>2</sub> + …</span></span>' },
+  { id:'z10', cat:'Законы сохранения в механике', name:'Потенциальная энергия (тяжесть)', raw:'E=mgh', html:'E<sub>п</sub> = mgh' },
+  { id:'z11', cat:'Законы сохранения в механике', name:'Потенциальная энергия пружины', raw:'E=kx²/2', html:'E<sub>п</sub> = <span class="frac"><span>kx²</span><span>2</span></span>' },
+  { id:'z12', cat:'Законы сохранения в механике', name:'Кинетическая энергия', raw:'E=mv²/2', html:'E<sub>к</sub> = <span class="frac"><span>mv²</span><span>2</span></span>' },
+  { id:'z13', cat:'Законы сохранения в механике', name:'Теорема о кинетической энергии', raw:'A=Ek2-Ek1', html:'A = E<sub>к2</sub> − E<sub>к1</sub>' },
+  { id:'z14', cat:'Законы сохранения в механике', name:'Закон сохранения механической энергии', raw:'Ek1+Ep1=Ek2+Ep2', html:'E<sub>к1</sub> + E<sub>п1</sub> = E<sub>к2</sub> + E<sub>п2</sub>' },
+  { id:'z15', cat:'Законы сохранения в механике', name:'Закон сохранения энергии с потерями', raw:'Q=Eнач-Eкон', html:'Q<sub>потерь</sub> = E<sub>нач</sub> − E<sub>кон</sub>' },
+  { id:'z16', cat:'Законы сохранения в механике', name:'Работа внешних сил через энергию', raw:'A=Eкон-Eнач', html:'A<sub>внеш</sub> = E<sub>кон</sub> − E<sub>нач</sub>' },
+  { id:'z17', cat:'Законы сохранения в механике', name:'Импульс тела (определение)', raw:'p=mv', html:'p⃗ = mv⃗' },
+  { id:'z18', cat:'Законы сохранения в механике', name:'Общий импульс системы тел', raw:'p=p1+p2', html:'p⃗<sub>общ</sub> = p⃗<sub>1</sub> + p⃗<sub>2</sub> + …' },
+  { id:'z19', cat:'Законы сохранения в механике', name:'Изменение импульса', raw:'Δp=p2-p1', html:'Δp⃗ = p⃗<sub>2</sub> − p⃗<sub>1</sub>' },
+  { id:'z20', cat:'Законы сохранения в механике', name:'Второй закон Ньютона через импульс', raw:'F=Δp/Δt', html:'F⃗ = <span class="frac"><span>Δp⃗</span><span>Δt</span></span>' },
+  { id:'z21', cat:'Законы сохранения в механике', name:'ЗСИ в векторном виде', raw:'pнач=pкон', html:'p⃗<sub>1</sub> + p⃗<sub>2</sub> + … = p⃗<sub>1</sub>′ + p⃗<sub>2</sub>′ + …' },
+  { id:'z22', cat:'Законы сохранения в механике', name:'ЗСИ в проекциях на ось', raw:'p1x+p2x=p1x′+p2x′', html:'p<sub>1x</sub> + p<sub>2x</sub> + … = p<sub>1x</sub>′ + p<sub>2x</sub>′ + …' },
+  { id:'z23', cat:'Законы сохранения в механике', name:'Абсолютно упругий удар (ЗСИ)', raw:'mv=mv1+mv2', html:'mv = mv<sub>1</sub> + mv<sub>2</sub>' },
+  { id:'z24', cat:'Законы сохранения в механике', name:'Абсолютно упругий удар (ЗСЭ)', raw:'mv²/2=mv1²/2+mv2²/2', html:'<span class="frac"><span>mv²</span><span>2</span></span> = <span class="frac"><span>mv<sub>1</sub>²</span><span>2</span></span> + <span class="frac"><span>mv<sub>2</sub>²</span><span>2</span></span>' },
+  { id:'z25', cat:'Законы сохранения в механике', name:'Упругий удар равных масс (скорости)', raw:'v1=0,v2=v', html:'v<sub>1</sub> = 0, &nbsp; v<sub>2</sub> = v' },
+  { id:'z26', cat:'Законы сохранения в механике', name:'Абсолютно неупругий удар (ЗСИ)', raw:'mv=2mu', html:'mv = 2mu' },
+  { id:'z27', cat:'Законы сохранения в механике', name:'Неупругий удар (потери энергии)', raw:'Q=mv²/4', html:'Q = <span class="frac"><span>mv²</span><span>4</span></span>' },
+  { id:'z28', cat:'Законы сохранения в механике', name:'Кинетическая энергия без массы', raw:'Ek=pv/2', html:'E<sub>к</sub> = <span class="frac"><span>pv</span><span>2</span></span>' },
+  { id:'z29', cat:'Законы сохранения в механике', name:'Кинетическая энергия через импульс', raw:'Ek=p²/(2m)', html:'E<sub>к</sub> = <span class="frac"><span>p²</span><span>2m</span></span>' },
+  { id:'z30', cat:'Законы сохранения в механике', name:'Пуля застревает в теле (ЗСИ)', raw:'mv=(M+m)u', html:'mv = (M + m)u' },
+  { id:'z31', cat:'Законы сохранения в механике', name:'Пуля застревает в теле (ЗСЭ)', raw:'mv²/2=(M+m)u²/2+Q', html:'<span class="frac"><span>mv²</span><span>2</span></span> = <span class="frac"><span>(M+m)u²</span><span>2</span></span> + Q' },
+  { id:'z32', cat:'Законы сохранения в механике', name:'КПД механизма (в долях)', raw:'η=Aп/Aз', html:'η = <span class="frac"><span>A<sub>пол</sub></span><span>A<sub>зат</sub></span></span> = <span class="frac"><span>P<sub>пол</sub></span><span>P<sub>зат</sub></span></span>' },
+  { id:'z33', cat:'Законы сохранения в механике', name:'Мин. скорость внизу для оборота (нить)', raw:'v=√(5gL)', html:'v<sub>min</sub> = <span class="sqrt">√<span class="sqrt-body">5gL</span></span>' },
+  { id:'z34', cat:'Законы сохранения в механике', name:'Мин. скорость внизу для оборота (стержень)', raw:'v=2√(gL)', html:'v<sub>min</sub> = 2<span class="sqrt">√<span class="sqrt-body">gL</span></span> = <span class="sqrt">√<span class="sqrt-body">4gL</span></span>' },
+
+  // 5. Молекулярная физика (31 формула)
+  { id:'m1', cat:'Молекулярная физика', name:'Количество вещества через число молекул', raw:'ν=N/NA', html:'ν = <span class="frac"><span>N</span><span>N<sub>A</sub></span></span>' },
+  { id:'m2', cat:'Молекулярная физика', name:'Количество вещества через массу', raw:'ν=m/M', html:'ν = <span class="frac"><span>m</span><span>M</span></span>' },
+  { id:'m3', cat:'Молекулярная физика', name:'Средняя молярная масса смеси газов', raw:'M=Σm/Σν', html:'⟨M⟩ = <span class="frac"><span>m<sub>1</sub> + m<sub>2</sub> + …</span><span>ν<sub>1</sub> + ν<sub>2</sub> + …</span></span>' },
+  { id:'m4', cat:'Молекулярная физика', name:'Масса через массу молекулы', raw:'m=Nm0', html:'m = N·m<sub>0</sub>' },
+  { id:'m5', cat:'Молекулярная физика', name:'Молярная масса через массу молекулы', raw:'M=NAm0', html:'M = N<sub>A</sub>·m<sub>0</sub>' },
+  { id:'m6', cat:'Молекулярная физика', name:'Основное уравнение МКТ (через скорость)', raw:'p=nm0v²/3', html:'p = <span class="frac"><span>1</span><span>3</span></span>nm<sub>0</sub>v<sub>кв</sub>²' },
+  { id:'m7', cat:'Молекулярная физика', name:'Средняя кинетическая энергия молекулы', raw:'E=3kT/2', html:'⟨E<sub>к</sub>⟩ = <span class="frac"><span>3</span><span>2</span></span>kT' },
+  { id:'m8', cat:'Молекулярная физика', name:'Среднекв. скорость (через m0)', raw:'v=√(3kT/m0)', html:'v<sub>кв</sub> = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>3kT</span><span>m<sub>0</sub></span></span></span></span>' },
+  { id:'m9', cat:'Молекулярная физика', name:'Основное уравнение МКТ (через T)', raw:'p=nkT', html:'p = nkT' },
+  { id:'m10', cat:'Молекулярная физика', name:'Основное уравнение МКТ (через ρ)', raw:'p=ρv²/3', html:'p = <span class="frac"><span>1</span><span>3</span></span>ρv<sub>кв</sub>²' },
+  { id:'m11', cat:'Молекулярная физика', name:'Основное уравнение МКТ (через ⟨Ek⟩)', raw:'p=2nE/3', html:'p = <span class="frac"><span>2</span><span>3</span></span>n⟨E<sub>к</sub>⟩' },
+  { id:'m12', cat:'Молекулярная физика', name:'Среднекв. скорость (через M)', raw:'v=√(3RT/M)', html:'v<sub>кв</sub> = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>3RT</span><span>M</span></span></span></span>' },
+  { id:'m13', cat:'Молекулярная физика', name:'Уравнение состояния (объединённый газ. закон)', raw:'PV/T=const', html:'<span class="frac"><span>PV</span><span>T</span></span> = const' },
+  { id:'m14', cat:'Молекулярная физика', name:'Закон Бойля — Мариотта (T=const)', raw:'PV=const', html:'PV = const' },
+  { id:'m15', cat:'Молекулярная физика', name:'Связь постоянных k, NA и R', raw:'kNA=R', html:'k·N<sub>A</sub> = R' },
+  { id:'m16', cat:'Молекулярная физика', name:'Уравнение Менделеева — Клапейрона', raw:'PV=νRT', html:'PV = νRT' },
+  { id:'m17', cat:'Молекулярная физика', name:'Закон Шарля (V=const)', raw:'P/T=const', html:'<span class="frac"><span>P</span><span>T</span></span> = const' },
+  { id:'m18', cat:'Молекулярная физика', name:'Закон Гей-Люссака (P=const)', raw:'V/T=const', html:'<span class="frac"><span>V</span><span>T</span></span> = const' },
+  { id:'m19', cat:'Молекулярная физика', name:'Число Авогадро', raw:'NA=6.022e23', html:'N<sub>A</sub> = 6.022·10²³ моль⁻¹' },
+  { id:'m20', cat:'Молекулярная физика', name:'Плотность идеального газа', raw:'ρ=PM/(RT)', html:'ρ = <span class="frac"><span>PM</span><span>RT</span></span>' },
+  { id:'m21', cat:'Молекулярная физика', name:'Масса через плотность и объём', raw:'m=ρV', html:'m = ρV' },
+  { id:'m22', cat:'Молекулярная физика', name:'Закон Дальтона (давление смеси)', raw:'p=p1+p2', html:'p = p<sub>1</sub> + p<sub>2</sub> + p<sub>3</sub> + …' },
+  { id:'m23', cat:'Молекулярная физика', name:'Общий объём смеси газов', raw:'V=V1=V2', html:'V = V<sub>1</sub> = V<sub>2</sub> = V<sub>3</sub> = …' },
+  { id:'m24', cat:'Молекулярная физика', name:'Объём одной молекулы твёрдого тела', raw:'V0=M/(ρNA)', html:'V<sub>0</sub> = <span class="frac"><span>M</span><span>ρN<sub>A</sub></span></span>' },
+  { id:'m25', cat:'Молекулярная физика', name:'Объёмное расширение твёрдого тела', raw:'V=V0(1+3αt)', html:'V = V<sub>0</sub>(1 + 3αt)' },
+  { id:'m26', cat:'Молекулярная физика', name:'Поверхностное расширение твёрдого тела', raw:'S=S0(1+2αt)', html:'S = S<sub>0</sub>(1 + 2αt)' },
+  { id:'m27', cat:'Молекулярная физика', name:'Линейное расширение твёрдого тела', raw:'l=l0(1+αt)', html:'l = l<sub>0</sub>(1 + αt)' },
+  { id:'m28', cat:'Молекулярная физика', name:'Тепловое расширение жидкости', raw:'V=V0(1+γt)', html:'V = V<sub>0</sub>(1 + γt)' },
+  { id:'m29', cat:'Молекулярная физика', name:'Концентрация молекул', raw:'n=N/V', html:'n = <span class="frac"><span>N</span><span>V</span></span>' },
+  { id:'m30', cat:'Молекулярная физика', name:'Уравнение PV через N и kT', raw:'PV=NkT', html:'PV = NkT' },
+  { id:'m31', cat:'Молекулярная физика', name:'Температура через среднюю энергию молекулы', raw:'T=2E/(3k)', html:'T = <span class="frac"><span>2⟨E<sub>к</sub>⟩</span><span>3k</span></span>' },
+
+  // 6. Термодинамика (31 формула)
+  { id:'t1', cat:'Термодинамика', name:'Теплота нагревания/охлаждения (через c)', raw:'Q=cmΔt', html:'Q = cm(t<sub>2</sub> − t<sub>1</sub>) = cmΔt' },
+  { id:'t2', cat:'Термодинамика', name:'Теплоёмкость тела', raw:'C=cm', html:'C = cm' },
+  { id:'t3', cat:'Термодинамика', name:'Теплота нагревания (через C)', raw:'Q=CΔt', html:'Q = C(t<sub>2</sub> − t<sub>1</sub>)' },
+  { id:'t4', cat:'Термодинамика', name:'Теплота парообразования/конденсации', raw:'Q=rm', html:'ΔQ = rm' },
+  { id:'t5', cat:'Термодинамика', name:'Теплота плавления/кристаллизации', raw:'Q=λm', html:'ΔQ = λm' },
+  { id:'t6', cat:'Термодинамика', name:'Теплота сгорания топлива', raw:'Q=qm', html:'ΔQ = qm' },
+  { id:'t7', cat:'Термодинамика', name:'Внутренняя энергия (через νRT)', raw:'U=3νRT/2', html:'U = <span class="frac"><span>3</span><span>2</span></span>νRT' },
+  { id:'t8', cat:'Термодинамика', name:'Внутренняя энергия (через PV)', raw:'U=3PV/2', html:'U = <span class="frac"><span>3</span><span>2</span></span>PV' },
+  { id:'t9', cat:'Термодинамика', name:'Внутренняя энергия (через m/M)', raw:'U=3mRT/(2M)', html:'U = <span class="frac"><span>3</span><span>2</span></span><span class="frac"><span>m</span><span>M</span></span>RT' },
+  { id:'t10', cat:'Термодинамика', name:'Уравнение теплового баланса (со знаками)', raw:'Q1+Q2=0', html:'Q<sub>1</sub> + Q<sub>2</sub> + Q<sub>3</sub> + … = 0' },
+  { id:'t11', cat:'Термодинамика', name:'Уравнение теплового баланса (по модулю)', raw:'Qотд=Qпол', html:'|Q<sub>отд</sub>| = |Q<sub>пол</sub>|' },
+  { id:'t12', cat:'Термодинамика', name:'КПД нагревателя', raw:'η=Aп/Qз', html:'η = <span class="frac"><span>Q<sub>пол</sub></span><span>Q<sub>зат</sub></span></span>' },
+  { id:'t13', cat:'Термодинамика', name:'Первый закон термодинамики', raw:'Q=ΔU+A', html:'Q = ΔU + A' },
+  { id:'t14', cat:'Термодинамика', name:'Изохорный процесс: ΔU', raw:'ΔU=3VΔP/2', html:'ΔU = <span class="frac"><span>3</span><span>2</span></span>νRΔT = <span class="frac"><span>3</span><span>2</span></span>VΔP' },
+  { id:'t15', cat:'Термодинамика', name:'Изохорный процесс: работа газа', raw:'A=0', html:'A = 0' },
+  { id:'t16', cat:'Термодинамика', name:'Изохорный процесс: теплота', raw:'Q=ΔU', html:'Q = ΔU = <span class="frac"><span>3</span><span>2</span></span>νRΔT' },
+  { id:'t17', cat:'Термодинамика', name:'Изобарный процесс: ΔU', raw:'ΔU=3PΔV/2', html:'ΔU = <span class="frac"><span>3</span><span>2</span></span>νRΔT = <span class="frac"><span>3</span><span>2</span></span>PΔV' },
+  { id:'t18', cat:'Термодинамика', name:'Изобарный процесс: работа газа', raw:'A=PΔV', html:'A = PΔV = νRΔT' },
+  { id:'t19', cat:'Термодинамика', name:'Изобарный процесс: теплота', raw:'Q=5PΔV/2', html:'Q = <span class="frac"><span>5</span><span>2</span></span>νRΔT = <span class="frac"><span>5</span><span>2</span></span>PΔV' },
+  { id:'t20', cat:'Термодинамика', name:'Изотермический процесс: ΔU', raw:'ΔU=0', html:'ΔU = 0' },
+  { id:'t21', cat:'Термодинамика', name:'Изотермический процесс: работа', raw:'A=Q', html:'A = Q = S<sub>под граф.</sub>' },
+  { id:'t22', cat:'Термодинамика', name:'Изотермический процесс: теплота', raw:'Q=A', html:'Q = A' },
+  { id:'t23', cat:'Термодинамика', name:'Адиабатный процесс: ΔU', raw:'ΔU=-A', html:'ΔU = −A' },
+  { id:'t24', cat:'Термодинамика', name:'Адиабатный процесс: работа газа', raw:'A=-ΔU', html:'A = −ΔU = <span class="frac"><span>3</span><span>2</span></span>(P<sub>1</sub>V<sub>1</sub> − P<sub>2</sub>V<sub>2</sub>)' },
+  { id:'t25', cat:'Термодинамика', name:'Адиабатный процесс: теплота', raw:'Q=0', html:'Q = 0' },
+  { id:'t26', cat:'Термодинамика', name:'Связь работы газа и внешних сил', raw:'Aгаза=-Aвнеш', html:'A<sub>газа</sub> = −A<sub>внеш</sub>' },
+  { id:'t27', cat:'Термодинамика', name:'Баланс тепловой машины за цикл', raw:'Qн=Qх+A', html:'Q<sub>н</sub> = Q<sub>х</sub> + A' },
+  { id:'t28', cat:'Термодинамика', name:'КПД тепловой машины', raw:'η=(Qн-Qх)/Qн', html:'η = <span class="frac"><span>Q<sub>н</sub> − Q<sub>х</sub></span><span>Q<sub>н</sub></span></span> = <span class="frac"><span>A</span><span>Q<sub>н</sub></span></span>' },
+  { id:'t29', cat:'Термодинамика', name:'КПД цикла Карно', raw:'η=(Tн-Tх)/Tн', html:'η = <span class="frac"><span>T<sub>н</sub> − T<sub>х</sub></span><span>T<sub>н</sub></span></span>' },
+  { id:'t30', cat:'Термодинамика', name:'Мощность через теплоту и время', raw:'Q=Pt', html:'P = <span class="frac"><span>Q</span><span>t</span></span> (Q = Pt)' },
+  { id:'t31', cat:'Термодинамика', name:'Изменение внутр. энергии через kT', raw:'ΔU=3NkΔT/2', html:'ΔU = <span class="frac"><span>3</span><span>2</span></span>NkΔT' },
+
+  // 7. Электростатика (33 формулы)
+  { id:'e1', cat:'Электростатика', name:'Электрический заряд (квантование)', raw:'q=Ne', html:'q = Ne' },
+  { id:'e2', cat:'Электростатика', name:'Линейная плотность заряда', raw:'λ=q/L', html:'λ = <span class="frac"><span>q</span><span>L</span></span>' },
+  { id:'e3', cat:'Электростатика', name:'Поверхностная плотность заряда', raw:'σ=q/S', html:'σ = <span class="frac"><span>q</span><span>S</span></span>' },
+  { id:'e4', cat:'Электростатика', name:'Объёмная плотность заряда', raw:'ρ=q/V', html:'ρ = <span class="frac"><span>q</span><span>V</span></span>' },
+  { id:'e5', cat:'Электростатика', name:'Закон Кулона', raw:'F=k|q1q2|/(εr²)', html:'F = k<span class="frac"><span>|q<sub>1</sub>q<sub>2</sub>|</span><span>εr²</span></span>' },
+  { id:'e6', cat:'Электростатика', name:'Коэффициент закона Кулона', raw:'k=1/(4πε0)', html:'k = <span class="frac"><span>1</span><span>4πε<sub>0</sub></span></span>' },
+  { id:'e7', cat:'Электростатика', name:'Напряжённость поля (определение)', raw:'E=F/q', html:'E = <span class="frac"><span>F</span><span>q</span></span>' },
+  { id:'e8', cat:'Электростатика', name:'Принцип суперпозиции для E', raw:'E=E1+E2', html:'E⃗ = E⃗<sub>1</sub> + E⃗<sub>2</sub> + …' },
+  { id:'e9', cat:'Электростатика', name:'Напряжённость поля точечного заряда', raw:'E=kq/(εr²)', html:'E = k<span class="frac"><span>|q|</span><span>εr²</span></span>' },
+  { id:'e10', cat:'Электростатика', name:'Напряжённость поля заряженной плоскости', raw:'E=σ/(2εε0)', html:'E = <span class="frac"><span>σ</span><span>2εε<sub>0</sub></span></span>' },
+  { id:'e11', cat:'Электростатика', name:'Потенциальная энергия двух зарядов', raw:'W=kq1q2/(εr)', html:'W = k<span class="frac"><span>q<sub>1</sub>q<sub>2</sub></span><span>εr</span></span>' },
+  { id:'e12', cat:'Электростатика', name:'Напряжение через потенциалы', raw:'U=φ1-φ2', html:'U = Δφ = φ<sub>1</sub> − φ<sub>2</sub>' },
+  { id:'e13', cat:'Электростатика', name:'Напряжение в однородном поле', raw:'U=Ed', html:'U = Ed' },
+  { id:'e14', cat:'Электростатика', name:'Работа поля через потенц. энергии', raw:'A=W1-W2', html:'A = W<sub>1</sub> − W<sub>2</sub>' },
+  { id:'e15', cat:'Электростатика', name:'Работа поля через напряжение', raw:'A=qU', html:'A = qU' },
+  { id:'e16', cat:'Электростатика', name:'Работа однородного поля через E', raw:'A=qEd', html:'A = qEd' },
+  { id:'e17', cat:'Электростатика', name:'Потенциал (определение)', raw:'φ=W/q', html:'φ = <span class="frac"><span>W</span><span>q</span></span>' },
+  { id:'e18', cat:'Электростатика', name:'Потенциал поля точечного заряда / сферы', raw:'φ=kq/(εr)', html:'φ = k<span class="frac"><span>q</span><span>εr</span></span>' },
+  { id:'e19', cat:'Электростатика', name:'Принцип суперпозиции для потенциала', raw:'φ=φ1+φ2', html:'φ = φ<sub>1</sub> + φ<sub>2</sub> + φ<sub>3</sub> + …' },
+  { id:'e20', cat:'Электростатика', name:'Диэлектрическая проницаемость среды', raw:'ε=E0/E', html:'ε = <span class="frac"><span>E<sub>0</sub></span><span>E</span></span>' },
+  { id:'e21', cat:'Электростатика', name:'Электроёмкость (определение)', raw:'C=q/U', html:'C = <span class="frac"><span>q</span><span>U</span></span>' },
+  { id:'e22', cat:'Электростатика', name:'Ёмкость плоского конденсатора', raw:'C=εε0S/d', html:'C = <span class="frac"><span>εε<sub>0</sub>S</span><span>d</span></span>' },
+  { id:'e23', cat:'Электростатика', name:'Заряд конденсатора', raw:'q=CU', html:'q = CU' },
+  { id:'e24', cat:'Электростатика', name:'Напряжённость внутри конденсатора', raw:'E=U/d', html:'E = <span class="frac"><span>U</span><span>d</span></span> = <span class="frac"><span>σ</span><span>εε<sub>0</sub></span></span>' },
+  { id:'e25', cat:'Электростатика', name:'Энергия конденсатора (через q и C)', raw:'W=q²/(2C)', html:'W = <span class="frac"><span>q²</span><span>2C</span></span>' },
+  { id:'e26', cat:'Электростатика', name:'Энергия конденсатора (через C и U)', raw:'W=CU²/2', html:'W = <span class="frac"><span>CU²</span><span>2</span></span>' },
+  { id:'e27', cat:'Электростатика', name:'Энергия конденсатора (через q и U)', raw:'W=qU/2', html:'W = <span class="frac"><span>qU</span><span>2</span></span>' },
+  { id:'e28', cat:'Электростатика', name:'Объёмная плотность энергии эл. поля', raw:'w=εε0E²/2', html:'w = <span class="frac"><span>εε<sub>0</sub>E²</span><span>2</span></span>' },
+  { id:'e29', cat:'Электростатика', name:'Заряд одинаковых шаров после касания', raw:'q=(q1+q2)/2', html:'q′ = <span class="frac"><span>q<sub>1</sub> + q<sub>2</sub></span><span>2</span></span>' },
+  { id:'e30', cat:'Электростатика', name:'Работа в потенциальном замкнутом поле', raw:'A=0', html:'A<sub>замкн</sub> = 0' },
+  { id:'e31', cat:'Электростатика', name:'Электроёмкость проводящего шара', raw:'C=εR/k', html:'C = <span class="frac"><span>εR</span><span>k</span></span>' },
+  { id:'e32', cat:'Электростатика', name:'Сила притяжения пластин конденсатора', raw:'F=qE/2', html:'F = <span class="frac"><span>qE</span><span>2</span></span>' },
+  { id:'e33', cat:'Электростатика', name:'Напряжённость внутри заряженной сферы', raw:'E=0', html:'E<sub>внутри</sub> = 0' },
+
+  // 8. Электрический ток (38 формул)
+  { id:'c1', cat:'Электрический ток', name:'Сила тока (определение)', raw:'I=q/t', html:'I = <span class="frac"><span>q</span><span>t</span></span>' },
+  { id:'c2', cat:'Электрический ток', name:'Плотность тока', raw:'j=I/S', html:'j = <span class="frac"><span>I</span><span>S</span></span> = q<sub>0</sub>nv' },
+  { id:'c3', cat:'Электрический ток', name:'Закон Ома для участка цепи', raw:'I=U/R', html:'I = <span class="frac"><span>U</span><span>R</span></span>' },
+  { id:'c4', cat:'Электрический ток', name:'Сопротивление проводника', raw:'R=ρl/S', html:'R = ρ<span class="frac"><span>l</span><span>S</span></span>' },
+  { id:'c5', cat:'Электрический ток', name:'Зависимость сопротивления от температуры', raw:'R=R0(1+αt)', html:'R = R<sub>0</sub>(1 + αt)' },
+  { id:'c6', cat:'Электрический ток', name:'Посл. соединение: сила тока', raw:'I=I1=I2', html:'I = I<sub>1</sub> = I<sub>2</sub> = …' },
+  { id:'c7', cat:'Электрический ток', name:'Посл. соединение: напряжение', raw:'U=U1+U2', html:'U = U<sub>1</sub> + U<sub>2</sub> + …' },
+  { id:'c8', cat:'Электрический ток', name:'Посл. соединение: сопротивление', raw:'R=R1+R2', html:'R = R<sub>1</sub> + R<sub>2</sub> + …' },
+  { id:'c9', cat:'Электрический ток', name:'Посл. соединение конденсаторов: заряд', raw:'q=q1=q2', html:'q = q<sub>1</sub> = q<sub>2</sub> = …' },
+  { id:'c10', cat:'Электрический ток', name:'Посл. соединение конденсаторов: ёмкость', raw:'1/C=1/C1+1/C2', html:'<span class="frac"><span>1</span><span>C</span></span> = <span class="frac"><span>1</span><span>C<sub>1</sub></span></span> + <span class="frac"><span>1</span><span>C<sub>2</sub></span></span> + …' },
+  { id:'c11', cat:'Электрический ток', name:'Паралл. соединение: сила тока', raw:'I=I1+I2', html:'I = I<sub>1</sub> + I<sub>2</sub> + …' },
+  { id:'c12', cat:'Электрический ток', name:'Паралл. соединение: напряжение', raw:'U=U1=U2', html:'U = U<sub>1</sub> = U<sub>2</sub> = …' },
+  { id:'c13', cat:'Электрический ток', name:'Паралл. соединение: сопротивление', raw:'1/R=1/R1+1/R2', html:'<span class="frac"><span>1</span><span>R</span></span> = <span class="frac"><span>1</span><span>R<sub>1</sub></span></span> + <span class="frac"><span>1</span><span>R<sub>2</sub></span></span> + …' },
+  { id:'c14', cat:'Электрический ток', name:'Паралл. соединение конденсаторов: заряд', raw:'q=q1+q2', html:'q = q<sub>1</sub> + q<sub>2</sub> + …' },
+  { id:'c15', cat:'Электрический ток', name:'Паралл. соединение конденсаторов: ёмкость', raw:'C=C1+C2', html:'C = C<sub>1</sub> + C<sub>2</sub> + …' },
+  { id:'c16', cat:'Электрический ток', name:'Закон Ома для полной цепи', raw:'I=E/(R+r)', html:'I = <span class="frac"><span>ℰ</span><span>R + r</span></span>' },
+  { id:'c17', cat:'Электрический ток', name:'ЭДС источника тока (определение)', raw:'E=Aст/q', html:'ℰ = <span class="frac"><span>A<sub>ст</sub></span><span>q</span></span>' },
+  { id:'c18', cat:'Электрический ток', name:'Напряжение на клеммах источника', raw:'U=E-Ir', html:'U = IR = ℰ − Ir = <span class="frac"><span>ℰR</span><span>R + r</span></span>' },
+  { id:'c19', cat:'Электрический ток', name:'Сила тока короткого замыкания', raw:'Iкз=E/r', html:'I<sub>кз</sub> = <span class="frac"><span>ℰ</span><span>r</span></span>' },
+  { id:'c20', cat:'Электрический ток', name:'Закон Джоуля — Ленца', raw:'A=I²Rt', html:'A = I²RΔt' },
+  { id:'c21', cat:'Электрический ток', name:'Работа тока (через I и U)', raw:'A=IUt', html:'A = IUΔt' },
+  { id:'c22', cat:'Электрический ток', name:'Работа тока (через U и R)', raw:'A=U²t/R', html:'A = <span class="frac"><span>U²</span><span>R</span></span>Δt' },
+  { id:'c23', cat:'Электрический ток', name:'Мощность (определение)', raw:'P=A/t', html:'P = <span class="frac"><span>A</span><span>Δt</span></span>' },
+  { id:'c24', cat:'Электрический ток', name:'Мощность электрического тока', raw:'P=IU=I²R=U²/R', html:'P = IU = <span class="frac"><span>U²</span><span>R</span></span> = I²R' },
+  { id:'c25', cat:'Электрический ток', name:'Полезная мощность в замкнутой цепи', raw:'P=E²R/(R+r)²', html:'P<sub>пол</sub> = <span class="frac"><span>ℰ²R</span><span>(R + r)²</span></span>' },
+  { id:'c26', cat:'Электрический ток', name:'Условие макс. полезной мощности', raw:'R=r', html:'R = r' },
+  { id:'c27', cat:'Электрический ток', name:'Максимальная полезная мощность', raw:'Pmax=E²/(4r)', html:'P<sub>max</sub> = <span class="frac"><span>ℰ²</span><span>4r</span></span>' },
+  { id:'c28', cat:'Электрический ток', name:'Внутр. сопротивление при равных P', raw:'r=√(R1R2)', html:'r = <span class="sqrt">√<span class="sqrt-body">R<sub>1</sub>R<sub>2</sub></span></span>' },
+  { id:'c29', cat:'Электрический ток', name:'Мощность потерь в замкнутой цепи', raw:'P=I²r', html:'P<sub>пот</sub> = I²r = <span class="frac"><span>ℰ²r</span><span>(R + r)²</span></span>' },
+  { id:'c30', cat:'Электрический ток', name:'Полная мощность источника тока', raw:'P=EI', html:'P<sub>полн</sub> = ℰI = <span class="frac"><span>ℰ²</span><span>R + r</span></span>' },
+  { id:'c31', cat:'Электрический ток', name:'КПД источника тока', raw:'η=R/(R+r)', html:'η = <span class="frac"><span>R</span><span>R + r</span></span> = <span class="frac"><span>U</span><span>ℰ</span></span>' },
+  { id:'c32', cat:'Электрический ток', name:'Сопротивление n одинаковых посл.', raw:'R=nR0', html:'R<sub>общ</sub> = nR' },
+  { id:'c33', cat:'Электрический ток', name:'Ёмкость n одинаковых посл.', raw:'C=C0/n', html:'C<sub>общ</sub> = <span class="frac"><span>C</span><span>n</span></span>' },
+  { id:'c34', cat:'Электрический ток', name:'Сопротивление n одинаковых паралл.', raw:'R=R0/n', html:'R<sub>общ</sub> = <span class="frac"><span>R</span><span>n</span></span>' },
+  { id:'c35', cat:'Электрический ток', name:'Ёмкость n одинаковых паралл.', raw:'C=nC0', html:'C<sub>общ</sub> = nC' },
+  { id:'c36', cat:'Электрический ток', name:'Добавочное сопротивление к вольтметру', raw:'Rд=Rv(n-1)', html:'R<sub>доп</sub> = R<sub>V</sub>(n − 1) (посл.)' },
+  { id:'c37', cat:'Электрический ток', name:'Шунт к амперметру', raw:'Rш=Ra/(n-1)', html:'R<sub>ш</sub> = <span class="frac"><span>R<sub>A</sub></span><span>n − 1</span></span> (паралл.)' },
+  { id:'c38', cat:'Электрический ток', name:'Условие баланса моста Уитстона', raw:'R1R4=R2R3', html:'<span class="frac"><span>R<sub>1</sub></span><span>R<sub>2</sub></span></span> = <span class="frac"><span>R<sub>3</sub></span><span>R<sub>4</sub></span></span>' },
+
+  // 9. Магнетизм (30 формул)
+  { id:'mg1', cat:'Магнетизм', name:'Сила Ампера', raw:'F=BIlsinα', html:'F<sub>A</sub> = BIl·sinα' },
+  { id:'mg2', cat:'Магнетизм', name:'Сила Лоренца', raw:'F=qvBsinα', html:'F<sub>Л</sub> = qvB·sinα' },
+  { id:'mg3', cat:'Магнетизм', name:'Радиус траектории заряда в поле B', raw:'R=mv/(qB)', html:'R = <span class="frac"><span>mv</span><span>qB</span></span>' },
+  { id:'mg4', cat:'Магнетизм', name:'Радиус спирали (под углом α)', raw:'R=mvsinα/(qB)', html:'R = <span class="frac"><span>mv·sinα</span><span>qB</span></span>' },
+  { id:'mg5', cat:'Магнетизм', name:'Период обращения заряда в поле B', raw:'T=2πm/(qB)', html:'T = <span class="frac"><span>2πm</span><span>qB</span></span>' },
+  { id:'mg6', cat:'Магнетизм', name:'Угловая скорость заряда в поле B', raw:'ω=qB/m', html:'ω = <span class="frac"><span>qB</span><span>m</span></span>' },
+  { id:'mg7', cat:'Магнетизм', name:'Шаг спирали заряда в поле B', raw:'h=2πmvcosα/(qB)', html:'h = <span class="frac"><span>2πmv·cosα</span><span>qB</span></span>' },
+  { id:'mg8', cat:'Магнетизм', name:'Сила взаимодействия двух токов', raw:'F=kI1I2l/R', html:'F = k<span class="frac"><span>I<sub>1</sub>I<sub>2</sub>l</span><span>R</span></span>' },
+  { id:'mg9', cat:'Магнетизм', name:'Коэффициент k через μ0', raw:'k=μ0/(2π)', html:'k = <span class="frac"><span>μ<sub>0</sub></span><span>2π</span></span>' },
+  { id:'mg10', cat:'Магнетизм', name:'Индукция поля прямого тока', raw:'B=μμ0I/(2πR)', html:'B = <span class="frac"><span>μμ<sub>0</sub>I</span><span>2πR</span></span>' },
+  { id:'mg11', cat:'Магнетизм', name:'Индукция в центре витка с током', raw:'B=μμ0I/(2R)', html:'B = <span class="frac"><span>μμ<sub>0</sub>I</span><span>2R</span></span>' },
+  { id:'mg12', cat:'Магнетизм', name:'Индукция внутри соленоида', raw:'B=μμ0NI/l', html:'B = <span class="frac"><span>μμ<sub>0</sub>NI</span><span>l</span></span>' },
+  { id:'mg13', cat:'Магнетизм', name:'Магнитная проницаемость вещества', raw:'μ=B/B0', html:'μ = <span class="frac"><span>B</span><span>B<sub>0</sub></span></span>' },
+  { id:'mg14', cat:'Магнетизм', name:'Принцип суперпозиции для B', raw:'B=B1+B2', html:'B⃗ = B⃗<sub>1</sub> + B⃗<sub>2</sub> + …' },
+  { id:'mg15', cat:'Магнетизм', name:'Магнитный поток', raw:'Φ=NBScosα', html:'Φ = NBS·cosα' },
+  { id:'mg16', cat:'Магнетизм', name:'Закон Фарадея (ЭДС индукции)', raw:'E=-ΔΦ/Δt', html:'ℰ<sub>i</sub> = −<span class="frac"><span>ΔΦ</span><span>Δt</span></span>' },
+  { id:'mg17', cat:'Магнетизм', name:'ЭДС индукции (меняется B)', raw:'E=|ΔB|Scosα/Δt', html:'ℰ<sub>i</sub> = <span class="frac"><span>|ΔB|S·cosα</span><span>Δt</span></span>' },
+  { id:'mg18', cat:'Магнетизм', name:'ЭДС индукции (меняется S)', raw:'E=B|ΔS|cosα/Δt', html:'ℰ<sub>i</sub> = <span class="frac"><span>B|ΔS|·cosα</span><span>Δt</span></span>' },
+  { id:'mg19', cat:'Магнетизм', name:'ЭДС индукции (меняется угол α)', raw:'E=BS|Δcosα|/Δt', html:'ℰ<sub>i</sub> = <span class="frac"><span>BS|cosα<sub>2</sub> − cosα<sub>1</sub>|</span><span>Δt</span></span>' },
+  { id:'mg20', cat:'Магнетизм', name:'ЭДС в движущемся проводнике', raw:'E=vBlsinα', html:'ℰ<sub>i</sub> = vBl·sinα' },
+  { id:'mg21', cat:'Магнетизм', name:'ЭДС во вращающемся стержне', raw:'E=BL²ω/2', html:'ℰ<sub>i</sub> = <span class="frac"><span>BL²ω</span><span>2</span></span>' },
+  { id:'mg22', cat:'Магнетизм', name:'Макс. ЭДС во вращающейся рамке', raw:'Emax=ωNBS', html:'ℰ<sub>max</sub> = ωNBS' },
+  { id:'mg23', cat:'Магнетизм', name:'Заряд при изменении магнитного потока', raw:'q=|ΔΦ|/R', html:'q = <span class="frac"><span>|ΔΦ|</span><span>R</span></span>' },
+  { id:'mg24', cat:'Магнетизм', name:'Связь магнитного потока и тока', raw:'Φ=LI', html:'Φ = LI' },
+  { id:'mg25', cat:'Магнетизм', name:'Концентрация витков соленоида', raw:'n=N/l', html:'n = <span class="frac"><span>N</span><span>l</span></span>' },
+  { id:'mg26', cat:'Магнетизм', name:'ЭДС самоиндукции', raw:'E=-LΔI/Δt', html:'ℰ<sub>si</sub> = −L<span class="frac"><span>ΔI</span><span>Δt</span></span>' },
+  { id:'mg27', cat:'Магнетизм', name:'Индуктивность катушки (соленоида)', raw:'L=μμ0N²S/l', html:'L = <span class="frac"><span>μμ<sub>0</sub>N²S</span><span>l</span></span>' },
+  { id:'mg28', cat:'Магнетизм', name:'Энергия магнитного поля (через L и I)', raw:'W=LI²/2', html:'W<sub>м</sub> = <span class="frac"><span>LI²</span><span>2</span></span>' },
+  { id:'mg29', cat:'Магнетизм', name:'Энергия магнитного поля (через Φ)', raw:'W=ΦI/2', html:'W<sub>м</sub> = <span class="frac"><span>ΦI</span><span>2</span></span> = <span class="frac"><span>Φ²</span><span>2L</span></span>' },
+  { id:'mg30', cat:'Магнетизм', name:'Объёмная плотность энергии магн. поля', raw:'w=B²/(2μμ0)', html:'w<sub>м</sub> = <span class="frac"><span>B²</span><span>2μμ<sub>0</sub></span></span>' },
+
+  // 10. Механические колебания и волны (26 формул)
+  { id:'w1', cat:'Механические колебания и волны', name:'Координата (из равновесия)', raw:'x=Asin(ωt)', html:'x = A·sin(ωt)' },
+  { id:'w2', cat:'Механические колебания и волны', name:'Координата (из крайнего положения)', raw:'x=Acos(ωt)', html:'x = A·cos(ωt)' },
+  { id:'w3', cat:'Механические колебания и волны', name:'Скорость (из равновесия)', raw:'v=Aωcos(ωt)', html:'v = Aω·cos(ωt)' },
+  { id:'w4', cat:'Механические колебания и волны', name:'Скорость (из крайнего положения)', raw:'v=-Aωsin(ωt)', html:'v = −Aω·sin(ωt)' },
+  { id:'w5', cat:'Механические колебания и волны', name:'Ускорение (из крайнего положения)', raw:'a=-Aω²cos(ωt)', html:'a = −Aω²·cos(ωt)' },
+  { id:'w6', cat:'Механические колебания и волны', name:'Ускорение (из равновесия)', raw:'a=-Aω²sin(ωt)', html:'a = −Aω²·sin(ωt)' },
+  { id:'w7', cat:'Механические колебания и волны', name:'Циклическая частота мат. маятника', raw:'ω=√(g/l)', html:'ω = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>g</span><span>l</span></span></span></span>' },
+  { id:'w8', cat:'Механические колебания и волны', name:'Циклическая частота пруж. маятника', raw:'ω=√(k/m)', html:'ω = <span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>k</span><span>m</span></span></span></span>' },
+  { id:'w9', cat:'Механические колебания и волны', name:'Максимальная скорость при колебаниях', raw:'vmax=Aω', html:'v<sub>max</sub> = Aω' },
+  { id:'w10', cat:'Механические колебания и волны', name:'Максимальное ускорение при колебаниях', raw:'amax=Aω²', html:'a<sub>max</sub> = Aω²' },
+  { id:'w11', cat:'Механические колебания и волны', name:'Период колебаний (определение)', raw:'T=t/N', html:'T = <span class="frac"><span>t</span><span>N</span></span>' },
+  { id:'w12', cat:'Механические колебания и волны', name:'Частота колебаний (определение)', raw:'ν=N/t', html:'ν = <span class="frac"><span>N</span><span>t</span></span>' },
+  { id:'w13', cat:'Механические колебания и волны', name:'Связь периода и частоты', raw:'T=1/ν', html:'T = <span class="frac"><span>1</span><span>ν</span></span>' },
+  { id:'w14', cat:'Механические колебания и волны', name:'Циклическая частота через ν и T', raw:'ω=2πν=2π/T', html:'ω = 2πν = <span class="frac"><span>2π</span><span>T</span></span>' },
+  { id:'w15', cat:'Механические колебания и волны', name:'Максимальная сила при колебаниях', raw:'Fmax=kA', html:'F<sub>max</sub> = ma<sub>max</sub> = kA' },
+  { id:'w16', cat:'Механические колебания и волны', name:'Макс. кинетическая энергия колебаний', raw:'Ekmax=mv²/2', html:'E<sub>кmax</sub> = <span class="frac"><span>mv<sub>max</sub>²</span><span>2</span></span>' },
+  { id:'w17', cat:'Механические колебания и волны', name:'Макс. потенциальная энергия колебаний', raw:'Epmax=kA²/2', html:'E<sub>пmax</sub> = <span class="frac"><span>kA²</span><span>2</span></span>' },
+  { id:'w18', cat:'Механические колебания и волны', name:'ЗСЭ при механических колебаниях', raw:'E=mv²/2+kx²/2', html:'E = <span class="frac"><span>mv²</span><span>2</span></span> + <span class="frac"><span>kx²</span><span>2</span></span> = E<sub>кmax</sub> = E<sub>пmax</sub>' },
+  { id:'w19', cat:'Механические колебания и волны', name:'Период математического маятника', raw:'T=2π√(l/g)', html:'T = 2π<span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>l</span><span>g</span></span></span></span>' },
+  { id:'w20', cat:'Механические колебания и волны', name:'Период пружинного маятника', raw:'T=2π√(m/k)', html:'T = 2π<span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>m</span><span>k</span></span></span></span>' },
+  { id:'w21', cat:'Механические колебания и волны', name:'Длина волны через период', raw:'λ=vT', html:'λ = vT' },
+  { id:'w22', cat:'Механические колебания и волны', name:'Длина волны через частоту', raw:'λ=v/ν', html:'λ = <span class="frac"><span>v</span><span>ν</span></span>' },
+  { id:'w23', cat:'Механические колебания и волны', name:'Разность фаз двух точек волны', raw:'Δφ=2πΔx/λ', html:'Δφ = <span class="frac"><span>2πΔx</span><span>λ</span></span>' },
+  { id:'w24', cat:'Механические колебания и волны', name:'Разность фаз при Δx = λ/2', raw:'Δφ=π', html:'Δφ = π' },
+  { id:'w25', cat:'Механические колебания и волны', name:'Разность фаз при Δx = λ/4', raw:'Δφ=π/2', html:'Δφ = <span class="frac"><span>π</span><span>2</span></span>' },
+  { id:'w26', cat:'Механические колебания и волны', name:'Разность фаз при Δx = λ', raw:'Δφ=2π', html:'Δφ = 2π' },
+
+  // 11. Электромагнитные колебания (15 формул)
+  { id:'em1', cat:'Электромагнитные колебания', name:'Заряд в LC-контуре q(t)', raw:'q=q0cos(ωt)', html:'q(t) = q<sub>0</sub>·cos(ωt)' },
+  { id:'em2', cat:'Электромагнитные колебания', name:'Сила тока в LC-контуре I(t)', raw:'I=-I0sin(ωt)', html:'I(t) = −ωq<sub>0</sub>·sin(ωt) = −I<sub>0</sub>·sin(ωt)' },
+  { id:'em3', cat:'Электромагнитные колебания', name:'Напряжение в LC-контуре U(t)', raw:'U=U0cos(ωt)', html:'U(t) = U<sub>0</sub>·cos(ωt)' },
+  { id:'em4', cat:'Электромагнитные колебания', name:'Формула Томсона (период)', raw:'T=2π√(LC)', html:'T = 2π<span class="sqrt">√<span class="sqrt-body">LC</span></span>' },
+  { id:'em5', cat:'Электромагнитные колебания', name:'Циклическая частота LC-контура', raw:'ω=1/√(LC)', html:'ω = <span class="frac"><span>1</span><span><span class="sqrt">√<span class="sqrt-body">LC</span></span></span></span> = <span class="frac"><span>2π</span><span>T</span></span>' },
+  { id:'em6', cat:'Электромагнитные колебания', name:'Амплитуда силы тока в контуре', raw:'I0=ωq0', html:'I<sub>0</sub> = ωq<sub>0</sub>' },
+  { id:'em7', cat:'Электромагнитные колебания', name:'Амплитуда напряжения в контуре', raw:'U0=q0/C', html:'U<sub>0</sub> = <span class="frac"><span>q<sub>0</sub></span><span>C</span></span>' },
+  { id:'em8', cat:'Электромагнитные колебания', name:'ЗСЭ в колебательном контуре', raw:'W=q²/(2C)+LI²/2', html:'W = <span class="frac"><span>q²</span><span>2C</span></span> + <span class="frac"><span>LI²</span><span>2</span></span> = <span class="frac"><span>CU<sub>0</sub>²</span><span>2</span></span> = <span class="frac"><span>LI<sub>0</sub>²</span><span>2</span></span>' },
+  { id:'em9', cat:'Электромагнитные колебания', name:'Действующее значение силы тока', raw:'I=I0/√2', html:'I = <span class="frac"><span>I<sub>0</sub></span><span><span class="sqrt">√<span class="sqrt-body">2</span></span></span></span>' },
+  { id:'em10', cat:'Электромагнитные колебания', name:'Действующее значение напряжения', raw:'U=U0/√2', html:'U = <span class="frac"><span>U<sub>0</sub></span><span><span class="sqrt">√<span class="sqrt-body">2</span></span></span></span>' },
+  { id:'em11', cat:'Электромагнитные колебания', name:'Мощность в цепи переменного тока', raw:'P=IU=I²R=U²/R', html:'P = IU = I²R = <span class="frac"><span>U²</span><span>R</span></span>' },
+  { id:'em12', cat:'Электромагнитные колебания', name:'Коэффициент трансформации', raw:'K=U1/U2=N1/N2', html:'K = <span class="frac"><span>U<sub>1</sub></span><span>U<sub>2</sub></span></span> = <span class="frac"><span>N<sub>1</sub></span><span>N<sub>2</sub></span></span>' },
+  { id:'em13', cat:'Электромагнитные колебания', name:'Идеальный трансформатор (токи)', raw:'U1/U2=I2/I1', html:'<span class="frac"><span>U<sub>1</sub></span><span>U<sub>2</sub></span></span> = <span class="frac"><span>N<sub>1</sub></span><span>N<sub>2</sub></span></span> = <span class="frac"><span>I<sub>2</sub></span><span>I<sub>1</sub></span></span>' },
+  { id:'em14', cat:'Электромагнитные колебания', name:'КПД трансформатора', raw:'η=I2U2/(I1U1)', html:'η = <span class="frac"><span>I<sub>2</sub>U<sub>2</sub></span><span>I<sub>1</sub>U<sub>1</sub></span></span>' },
+  { id:'em15', cat:'Электромагнитные колебания', name:'Связь амплитуд I0 и U0 в LC-контуре', raw:'I0=U0√(C/L)', html:'I<sub>0</sub> = U<sub>0</sub><span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>C</span><span>L</span></span></span></span>' },
+
+  // 12. Оптика (25 формул)
+  { id:'o1', cat:'Оптика', name:'Длина волны света', raw:'λ=c/ν', html:'λ = <span class="frac"><span>c</span><span>ν</span></span>' },
+  { id:'o2', cat:'Оптика', name:'Скорость света в среде (через ε и μ)', raw:'v=1/√(εε0μμ0)', html:'v = <span class="frac"><span>1</span><span><span class="sqrt">√<span class="sqrt-body">εε<sub>0</sub>μμ<sub>0</sub></span></span></span></span>' },
+  { id:'o3', cat:'Оптика', name:'Скорость света в среде (через n)', raw:'v=c/n', html:'v = <span class="frac"><span>c</span><span>n</span></span>' },
+  { id:'o4', cat:'Оптика', name:'Скорость света в вакууме', raw:'c=1/√(ε0μ0)', html:'c = <span class="frac"><span>1</span><span><span class="sqrt">√<span class="sqrt-body">ε<sub>0</sub>μ<sub>0</sub></span></span></span></span>' },
+  { id:'o5', cat:'Оптика', name:'Показатель преломления среды', raw:'n=c/v', html:'n = <span class="sqrt">√<span class="sqrt-body">εμ</span></span> = <span class="frac"><span>c</span><span>v</span></span>' },
+  { id:'o6', cat:'Оптика', name:'Оптическая длина пути', raw:'L=ln', html:'L<sub>опт</sub> = l·n' },
+  { id:'o7', cat:'Оптика', name:'Оптическая разность хода', raw:'Δ=L1-L2', html:'Δ = L<sub>1</sub> − L<sub>2</sub>' },
+  { id:'o8', cat:'Оптика', name:'Условие интерференционного максимума', raw:'Δ=mλ', html:'Δ = mλ &nbsp;(m = 0, ±1, ±2…)' },
+  { id:'o9', cat:'Оптика', name:'Условие интерференционного минимума', raw:'Δ=(2m-1)λ/2', html:'Δ = (2m − 1)<span class="frac"><span>λ</span><span>2</span></span>' },
+  { id:'o10', cat:'Оптика', name:'Ширина полосы в схеме Юнга', raw:'Δx=λL/d', html:'Δx = <span class="frac"><span>λL</span><span>d</span></span>' },
+  { id:'o11', cat:'Оптика', name:'Формула дифракционной решётки', raw:'dsinφ=mλ', html:'d·sinφ = mλ' },
+  { id:'o12', cat:'Оптика', name:'Закон преломления света (Снеллиуса)', raw:'sinα/sinβ=n2/n1', html:'<span class="frac"><span>sinα</span><span>sinβ</span></span> = <span class="frac"><span>n<sub>2</sub></span><span>n<sub>1</sub></span></span>' },
+  { id:'o13', cat:'Оптика', name:'Предельный угол полного отражения', raw:'sinαпр=n2/n1', html:'sinα<sub>пр</sub> = <span class="frac"><span>n<sub>2</sub></span><span>n<sub>1</sub></span></span>' },
+  { id:'o14', cat:'Оптика', name:'Оптическая сила линзы', raw:'D=1/F', html:'D = <span class="frac"><span>1</span><span>F</span></span>' },
+  { id:'o15', cat:'Оптика', name:'Формула тонкой линзы', raw:'1/F=1/d+1/f', html:'<span class="frac"><span>1</span><span>F</span></span> = <span class="frac"><span>1</span><span>d</span></span> + <span class="frac"><span>1</span><span>f</span></span>' },
+  { id:'o16', cat:'Оптика', name:'Линейное увеличение линзы', raw:'Γ=f/d', html:'Γ = <span class="frac"><span>H</span><span>h</span></span> = <span class="frac"><span>f</span><span>d</span></span>' },
+  { id:'o17', cat:'Оптика', name:'Энергия фотона (через частоту)', raw:'E=hν', html:'E = hν' },
+  { id:'o18', cat:'Оптика', name:'Энергия фотона (через длину волны)', raw:'E=hc/λ', html:'E = <span class="frac"><span>hc</span><span>λ</span></span>' },
+  { id:'o19', cat:'Оптика', name:'Импульс фотона', raw:'p=h/λ', html:'p = <span class="frac"><span>E</span><span>c</span></span> = <span class="frac"><span>hν</span><span>c</span></span> = <span class="frac"><span>h</span><span>λ</span></span>' },
+  { id:'o20', cat:'Оптика', name:'Уравнение Эйнштейна для фотоэффекта', raw:'hν=A+mv²/2', html:'hν = A<sub>вых</sub> + <span class="frac"><span>mv<sub>max</sub>²</span><span>2</span></span>' },
+  { id:'o21', cat:'Оптика', name:'Задерживающее напряжение', raw:'mv²/2=eU', html:'<span class="frac"><span>mv<sub>max</sub>²</span><span>2</span></span> = eU<sub>з</sub>' },
+  { id:'o22', cat:'Оптика', name:'Работа выхода (красная граница ν)', raw:'A=hνmin', html:'A<sub>вых</sub> = hν<sub>min</sub>' },
+  { id:'o23', cat:'Оптика', name:'Работа выхода (красная граница λ)', raw:'A=hc/λmax', html:'A<sub>вых</sub> = <span class="frac"><span>hc</span><span>λ<sub>max</sub></span></span>' },
+  { id:'o24', cat:'Оптика', name:'Закон отражения света', raw:'α=γ', html:'α = γ' },
+  { id:'o25', cat:'Оптика', name:'Оптическая сила системы тонких линз', raw:'D=D1+D2', html:'D = D<sub>1</sub> + D<sub>2</sub> + D<sub>3</sub> + …' },
+
+  // 13. Атомная и ядерная физика (16 формул)
+  { id:'a1', cat:'Атомная и ядерная физика', name:'Второй постулат Бора (правило частот)', raw:'hν=Em-En', html:'hν<sub>mn</sub> = E<sub>m</sub> − E<sub>n</sub>' },
+  { id:'a2', cat:'Атомная и ядерная физика', name:'Радиус орбиты электрона (атом H)', raw:'Rn=R1n²', html:'R<sub>n</sub> = R<sub>1</sub>·n²' },
+  { id:'a3', cat:'Атомная и ядерная физика', name:'Скорость электрона на орбите (атом H)', raw:'vn=v1/n', html:'v<sub>n</sub> = <span class="frac"><span>v<sub>1</sub></span><span>n</span></span>' },
+  { id:'a4', cat:'Атомная и ядерная физика', name:'Энергия электрона на уровне (атом H)', raw:'En=E1/n²', html:'E<sub>n</sub> = <span class="frac"><span>E<sub>1</sub></span><span>n²</span></span>' },
+  { id:'a5', cat:'Атомная и ядерная физика', name:'Связь кинет. и полной энергии в атоме', raw:'Ek=-E', html:'E<sub>к</sub> = −E' },
+  { id:'a6', cat:'Атомная и ядерная физика', name:'Связь потенц., полной и кинет. энергий', raw:'U=2E=-2Ek', html:'U = 2E = −2E<sub>к</sub>' },
+  { id:'a7', cat:'Атомная и ядерная физика', name:'Связь A, Z и числа нейтронов N', raw:'A=Z+N', html:'A = Z + N' },
+  { id:'a8', cat:'Атомная и ядерная физика', name:'Обозначение ядра элемента', raw:'X(A,Z)', html:'<sup>A</sup><sub>Z</sub>X' },
+  { id:'a9', cat:'Атомная и ядерная физика', name:'Дефект масс ядра', raw:'ΔM=Zmp+Nmn-Mя', html:'ΔM = Zm<sub>p</sub> + Nm<sub>n</sub> − M<sub>я</sub>' },
+  { id:'a10', cat:'Атомная и ядерная физика', name:'Энергия связи ядра (в СИ)', raw:'E=ΔMc²', html:'E<sub>св</sub> = ΔM·c²' },
+  { id:'a11', cat:'Атомная и ядерная физика', name:'Энергия связи ядра (в МэВ)', raw:'E=Δm*931.5', html:'E<sub>св</sub> = Δm·931.5 МэВ' },
+  { id:'a12', cat:'Атомная и ядерная физика', name:'Альфа-распад (общий вид)', raw:'X->Y+He', html:'<sup>A</sup><sub>Z</sub>X → <sup>A−4</sup><sub>Z−2</sub>Y + <sup>4</sup><sub>2</sub>He' },
+  { id:'a13', cat:'Атомная и ядерная физика', name:'Бета-распад (общий вид)', raw:'X->Y+e', html:'<sup>A</sup><sub>Z</sub>X → <sup>A</sup><sub>Z+1</sub>Y + <sup>0</sup><sub>−1</sub>e' },
+  { id:'a14', cat:'Атомная и ядерная физика', name:'Закон радиоактивного распада', raw:'N=N0*2^(-t/T)', html:'N(t) = N<sub>0</sub>·2<sup>−t/T</sup>' },
+  { id:'a15', cat:'Атомная и ядерная физика', name:'Законы сохранения в ядерной реакции', raw:'A+B=C+D', html:'A + B = C + D; &nbsp; a + b = c + d' },
+  { id:'a16', cat:'Атомная и ядерная физика', name:'Энергетический выход ядерной реакции', raw:'Q=ΔMc²', html:'Q = (M<sub>A</sub> + M<sub>B</sub> − M<sub>C</sub> − M<sub>D</sub>)c²' },
+
+  // 14. Основы СТО (10 формул)
+  { id:'s1', cat:'Основы СТО', name:'Релятивистское сокращение длины', raw:'L=L0√(1-v²/c²)', html:'L = L<sub>0</sub><span class="sqrt">√<span class="sqrt-body">1 − <span class="frac"><span>v²</span><span>c²</span></span></span></span>' },
+  { id:'s2', cat:'Основы СТО', name:'Релятивистское замедление времени', raw:'τ=τ0/√(1-v²/c²)', html:'τ = <span class="frac"><span>τ<sub>0</sub></span><span><span class="sqrt">√<span class="sqrt-body">1 − <span class="frac"><span>v²</span><span>c²</span></span></span></span></span></span>' },
+  { id:'s3', cat:'Основы СТО', name:'Сложение скоростей (навстречу)', raw:'v=(v1+v2)/(1+v1v2/c²)', html:'v = <span class="frac"><span>v<sub>1</sub> + v<sub>2</sub></span><span>1 + v<sub>1</sub>v<sub>2</sub>/c²</span></span>' },
+  { id:'s4', cat:'Основы СТО', name:'Сложение скоростей (в одну сторону)', raw:'v=(v1-v2)/(1-v1v2/c²)', html:'v = <span class="frac"><span>v<sub>1</sub> − v<sub>2</sub></span><span>1 − v<sub>1</sub>v<sub>2</sub>/c²</span></span>' },
+  { id:'s5', cat:'Основы СТО', name:'Энергия покоя тела', raw:'E0=m0c²', html:'E<sub>0</sub> = m<sub>0</sub>c²' },
+  { id:'s6', cat:'Основы СТО', name:'Полная энергия тела', raw:'E=mc²', html:'E = mc²' },
+  { id:'s7', cat:'Основы СТО', name:'Релятивистское увеличение массы', raw:'m=m0/√(1-v²/c²)', html:'m = <span class="frac"><span>m<sub>0</sub></span><span><span class="sqrt">√<span class="sqrt-body">1 − <span class="frac"><span>v²</span><span>c²</span></span></span></span></span></span>' },
+  { id:'s8', cat:'Основы СТО', name:'Релятивистская кинетическая энергия', raw:'Ek=E-E0', html:'E<sub>к</sub> = E − E<sub>0</sub>' },
+  { id:'s9', cat:'Основы СТО', name:'Связь полной энергии, E0 и импульса', raw:'E²=E0²+p²c²', html:'E² = E<sub>0</sub>² + p²c²' },
+  { id:'s10', cat:'Основы СТО', name:'Масса фотона как мера энергии', raw:'m=hν/c²', html:'m<sub>ф</sub> = <span class="frac"><span>hν</span><span>c²</span></span>' },
+
+  // 15. Бонусы (37 формул)
+  { id:'b1', cat:'Бонусы', name:'Момент силы', raw:'M=Fd', html:'M = ±F·d' },
+  { id:'b2', cat:'Бонусы', name:'Условия равновесия твёрдого тела', raw:'ΣF=0,ΣM=0', html:'ΣF⃗ = 0; &nbsp; ΣM = 0' },
+  { id:'b3', cat:'Бонусы', name:'Координата центра масс', raw:'x=Σmx/Σm', html:'x<sub>цм</sub> = <span class="frac"><span>x<sub>1</sub>m<sub>1</sub> + x<sub>2</sub>m<sub>2</sub> + …</span><span>m<sub>1</sub> + m<sub>2</sub> + …</span></span>' },
+  { id:'b4', cat:'Бонусы', name:'Макс. высота (бросок под углом α)', raw:'h=(v0sinα)²/(2g)', html:'h<sub>max</sub> = <span class="frac"><span>(v<sub>0</sub>·sinα)²</span><span>2g</span></span>' },
+  { id:'b5', cat:'Бонусы', name:'Время подъёма (под углом α)', raw:'t=v0sinα/g', html:'t<sub>под</sub> = <span class="frac"><span>v<sub>0</sub>·sinα</span><span>g</span></span>' },
+  { id:'b6', cat:'Бонусы', name:'Полное время полёта (под углом α)', raw:'t=2v0sinα/g', html:'t<sub>пол</sub> = <span class="frac"><span>2v<sub>0</sub>·sinα</span><span>g</span></span>' },
+  { id:'b7', cat:'Бонусы', name:'Дальность полёта (под углом α)', raw:'S=v0²sin2α/g', html:'S = <span class="frac"><span>v<sub>0</sub>²·sin2α</span><span>g</span></span>' },
+  { id:'b8', cat:'Бонусы', name:'Напряжённость на оси заряж. кольца', raw:'E=kqa/(r²+a²)^(3/2)', html:'E = <span class="frac"><span>kqa</span><span>(r² + a²)<sup>3/2</sup></span></span>' },
+  { id:'b9', cat:'Бонусы', name:'Потенциал на оси заряженного кольца', raw:'φ=kq/√(r²+a²)', html:'φ = <span class="frac"><span>kq</span><span><span class="sqrt">√<span class="sqrt-body">r² + a²</span></span></span></span>' },
+  { id:'b10', cat:'Бонусы', name:'Первый закон Фарадея (электролиз)', raw:'m=kIt', html:'m = kQ = kIt' },
+  { id:'b11', cat:'Бонусы', name:'Электрохимический эквивалент', raw:'k=M/(enNA)', html:'k = <span class="frac"><span>M</span><span>enN<sub>A</sub></span></span>' },
+  { id:'b12', cat:'Бонусы', name:'Момент сил на рамку с током', raw:'M=NBISsinα', html:'M = NBIS·sinα' },
+  { id:'b13', cat:'Бонусы', name:'Параллельное соединение катушек', raw:'1/L=1/L1+1/L2', html:'<span class="frac"><span>1</span><span>L</span></span> = <span class="frac"><span>1</span><span>L<sub>1</sub></span></span> + <span class="frac"><span>1</span><span>L<sub>2</sub></span></span> + …' },
+  { id:'b14', cat:'Бонусы', name:'Последовательное соединение катушек', raw:'L=L1+L2', html:'L = L<sub>1</sub> + L<sub>2</sub> + …' },
+  { id:'b15', cat:'Бонусы', name:'Уравнение гармонических колебаний', raw:'a=-ω²x', html:'a = −ω²x' },
+  { id:'b16', cat:'Бонусы', name:'Максимум интерференции (разность фаз)', raw:'Δφ=2mπ', html:'Δφ = 2mπ' },
+  { id:'b17', cat:'Бонусы', name:'Минимум интерференции (разность фаз)', raw:'Δφ=(2m-1)π', html:'Δφ = (2m − 1)π' },
+  { id:'b18', cat:'Бонусы', name:'Распад через постоянную распада λ', raw:'N=N0e^(-λt)', html:'N(t) = N<sub>0</sub>·e<sup>−λt</sup>' },
+  { id:'b19', cat:'Бонусы', name:'Связь периода полураспада и λ', raw:'T=ln2/λ', html:'T = <span class="frac"><span>ln 2</span><span>λ</span></span>' },
+  { id:'b20', cat:'Бонусы', name:'Среднее время жизни ядра', raw:'τ=1/λ', html:'τ = <span class="frac"><span>1</span><span>λ</span></span>' },
+  { id:'b21', cat:'Бонусы', name:'Связь T и среднего времени жизни τ', raw:'T=τln2', html:'T = τ·ln 2' },
+  { id:'b22', cat:'Бонусы', name:'Абсолютная влажность воздуха', raw:'ρ=PM/(RT)', html:'ρ = <span class="frac"><span>PM</span><span>RT</span></span>' },
+  { id:'b23', cat:'Бонусы', name:'Относительная влажность (через ρ)', raw:'φ=ρ/ρ0', html:'φ = <span class="frac"><span>ρ</span><span>ρ<sub>0</sub></span></span>·100%' },
+  { id:'b24', cat:'Бонусы', name:'Относительная влажность (через p)', raw:'φ=p/p0', html:'φ = <span class="frac"><span>p</span><span>p<sub>0</sub></span></span>·100%' },
+  { id:'b25', cat:'Бонусы', name:'Потенц. энергия поверхности жидкости', raw:'E=σS', html:'E = σS' },
+  { id:'b26', cat:'Бонусы', name:'Сила поверхностного натяжения', raw:'F=σL', html:'F = σL' },
+  { id:'b27', cat:'Бонусы', name:'Высота жидкости в капилляре', raw:'h=2σcosθ/(ρgr)', html:'h = <span class="frac"><span>2σ·cosθ</span><span>ρgr</span></span>' },
+  { id:'b28', cat:'Бонусы', name:'Эффективность холодильника', raw:'β=Q2/A', html:'β = <span class="frac"><span>Q<sub>2</sub></span><span>A</span></span> = <span class="frac"><span>Q<sub>2</sub></span><span>Q<sub>1</sub> − Q<sub>2</sub></span></span>' },
+  { id:'b29', cat:'Бонусы', name:'Эффективность холодильника Карно', raw:'β=T2/(T1-T2)', html:'β = <span class="frac"><span>T<sub>2</sub></span><span>T<sub>1</sub> − T<sub>2</sub></span></span>' },
+  { id:'b30', cat:'Бонусы', name:'Эффективность теплового насоса', raw:'β=Q1/A', html:'β = <span class="frac"><span>Q<sub>1</sub></span><span>A</span></span> = <span class="frac"><span>Q<sub>1</sub></span><span>Q<sub>1</sub> − Q<sub>2</sub></span></span>' },
+  { id:'b31', cat:'Бонусы', name:'Эффективность теплового насоса Карно', raw:'β=T1/(T1-T2)', html:'β = <span class="frac"><span>T<sub>1</sub></span><span>T<sub>1</sub> − T<sub>2</sub></span></span>' },
+  { id:'b32', cat:'Бонусы', name:'Средняя скорость (равные времена)', raw:'v=(v1+v2)/2', html:'⟨v⟩ = <span class="frac"><span>v<sub>1</sub> + v<sub>2</sub></span><span>2</span></span>' },
+  { id:'b33', cat:'Бонусы', name:'Средняя скорость (равные пути)', raw:'v=2v1v2/(v1+v2)', html:'⟨v⟩ = <span class="frac"><span>2v<sub>1</sub>v<sub>2</sub></span><span>v<sub>1</sub> + v<sub>2</sub></span></span>' },
+  { id:'b34', cat:'Бонусы', name:'Сила Архимеда (ускорение вверх)', raw:'F=ρ(g+a)V', html:'F<sub>A</sub> = ρ(g + a)V<sub>погр</sub>' },
+  { id:'b35', cat:'Бонусы', name:'Сила Архимеда (ускорение вниз)', raw:'F=ρ(g-a)V', html:'F<sub>A</sub> = ρ(g − a)V<sub>погр</sub>' },
+  { id:'b36', cat:'Бонусы', name:'Период маятника (ускорение вверх)', raw:'T=2π√(l/(g+a))', html:'T = 2π<span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>l</span><span>g + a</span></span></span></span>' },
+  { id:'b37', cat:'Бонусы', name:'Период маятника (ускорение вниз)', raw:'T=2π√(l/(g-a))', html:'T = 2π<span class="sqrt">√<span class="sqrt-body"><span class="frac"><span>l</span><span>g − a</span></span></span></span>' }
+];
+
+// ==================== ГРАФИКИ, ПРАВИЛА И СВОЙСТВА ====================
+const GRAPH_CATS = ['Все', 'Кинематика', 'МКТ и термо', 'Ток и магнетизм', 'Оптика и волны', 'Правила и свойства'];
+const GRAPH_ITEMS = [
+  {
+    cat:'Кинематика',
+    title:'График vₓ(t): путь и перемещение',
+    svg:`<svg viewBox="0 0 300 130">
+      <line x1="25" y1="65" x2="285" y2="65" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="25" y1="10" x2="25" y2="120" stroke="#64748b" stroke-width="1.5"/>
+      <polygon points="25,65 75,25 125,65" fill="rgba(59,130,246,0.35)"/>
+      <polygon points="125,65 175,105 225,65" fill="rgba(239,68,68,0.35)"/>
+      <polyline points="25,65 75,25 125,65 175,105 225,65" fill="none" stroke="#60a5fa" stroke-width="2.5"/>
+      <text x="16" y="18" fill="#cbd5e1" font-size="11">vₓ</text>
+      <text x="278" y="80" fill="#cbd5e1" font-size="11">t</text>
+      <text x="75" y="55" fill="#93c5fd" font-size="11" font-weight="bold" text-anchor="middle">+S₁</text>
+      <text x="175" y="85" fill="#fca5a5" font-size="11" font-weight="bold" text-anchor="middle">−S₂</text>
+    </svg>`,
+    text:'<b>Путь</b> = сумма модулей площадей (S₁ + S₂). <b>Перемещение</b> = разность площадей (S₁ − S₂). Ускорение = наклон прямой.'
+  },
+  {
+    cat:'МКТ и термо',
+    title:'Изопроцессы в осях P–V, P–T, V–T',
+    svg:`<svg viewBox="0 0 300 110">
+      <!-- P(V) изотерма -->
+      <line x1="15" y1="90" x2="90" y2="90" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="15" y1="15" x2="15" y2="90" stroke="#64748b" stroke-width="1.5"/>
+      <path d="M 28 22 Q 40 68 85 78" fill="none" stroke="#60a5fa" stroke-width="2.5"/>
+      <text x="10" y="16" fill="#cbd5e1" font-size="10">P</text><text x="86" y="102" fill="#cbd5e1" font-size="10">V</text>
+      <text x="52" y="103" fill="#93c5fd" font-size="9" text-anchor="middle">T=const</text>
+      <!-- P(T) изохора -->
+      <line x1="115" y1="90" x2="190" y2="90" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="115" y1="15" x2="115" y2="90" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="115" y1="90" x2="182" y2="25" stroke="#4ade80" stroke-width="2.5"/>
+      <text x="110" y="16" fill="#cbd5e1" font-size="10">P</text><text x="186" y="102" fill="#cbd5e1" font-size="10">T</text>
+      <text x="152" y="103" fill="#86efac" font-size="9" text-anchor="middle">V=const</text>
+      <!-- V(T) изобара -->
+      <line x1="215" y1="90" x2="290" y2="90" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="215" y1="15" x2="215" y2="90" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="215" y1="90" x2="282" y2="25" stroke="#f5b942" stroke-width="2.5"/>
+      <text x="210" y="16" fill="#cbd5e1" font-size="10">V</text><text x="286" y="102" fill="#cbd5e1" font-size="10">T</text>
+      <text x="252" y="103" fill="#fcd34d" font-size="9" text-anchor="middle">P=const</text>
+    </svg>`,
+    text:'На графиках <b>P(T)</b> и <b>V(T)</b> прямые проходят через начало координат (при T → 0 K). Чем круче наклон изохоры, тем <b>меньше V</b>.'
+  },
+  {
+    cat:'МКТ и термо',
+    title:'Изотерма и адиабата в осях P–V',
+    svg:`<svg viewBox="0 0 300 120">
+      <line x1="30" y1="100" x2="270" y2="100" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="30" y1="15" x2="30" y2="100" stroke="#64748b" stroke-width="1.5"/>
+      <path d="M 55 25 Q 110 68 250 75" fill="none" stroke="#60a5fa" stroke-width="2.5"/>
+      <path d="M 55 25 Q 95 82 250 92" fill="none" stroke="#ff8a3d" stroke-width="2.5" stroke-dasharray="5,3"/>
+      <text x="200" y="68" fill="#60a5fa" font-size="11" font-weight="bold">изотерма</text>
+      <text x="195" y="88" fill="#ff8a3d" font-size="11" font-weight="bold">адиабата</text>
+    </svg>`,
+    text:'При расширении газа <b>адиабата идёт круче (ниже) изотермы</b>, так как температура газа падает.'
+  },
+  {
+    cat:'МКТ и термо',
+    title:'График нагревания и кипения воды T(t)',
+    svg:`<svg viewBox="0 0 300 125">
+      <line x1="30" y1="105" x2="280" y2="105" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="30" y1="10" x2="30" y2="105" stroke="#64748b" stroke-width="1.5"/>
+      <polyline points="35,98 70,70 115,70 175,30 225,30 265,12" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+      <text x="92" y="64" fill="#fcd34d" font-size="9" text-anchor="middle">плавление</text>
+      <text x="200" y="24" fill="#fca5a5" font-size="9" text-anchor="middle">кипение</text>
+      <text x="12" y="18" fill="#cbd5e1" font-size="10">T</text>
+      <text x="275" y="118" fill="#cbd5e1" font-size="10">t</text>
+    </svg>`,
+    text:'Горизонтальные участки соответствуют фазовым переходам (плавление при 0 °C, кипение при 100 °C): <b>температура постоянна</b>, пока не перейдёт всё вещество.'
+  },
+  {
+    cat:'МКТ и термо',
+    title:'Работа газа в замкнутом цикле P(V)',
+    svg:`<svg viewBox="0 0 300 115">
+      <line x1="30" y1="95" x2="270" y2="95" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="30" y1="15" x2="30" y2="95" stroke="#64748b" stroke-width="1.5"/>
+      <rect x="85" y="30" width="120" height="45" fill="rgba(59,130,246,0.28)" stroke="#60a5fa" stroke-width="2.5"/>
+      <text x="145" y="56" fill="#93c5fd" font-size="11" font-weight="bold" text-anchor="middle">A = S внутри</text>
+      <text x="12" y="20" fill="#cbd5e1" font-size="10">P</text>
+      <text x="265" y="108" fill="#cbd5e1" font-size="10">V</text>
+    </svg>`,
+    text:'Работа газа за цикл равна <b>площади фигуры внутри цикла</b>. Если обход по часовой стрелке — A &gt; 0, против — A &lt; 0.'
+  },
+  {
+    cat:'Оптика и волны',
+    title:'Нормальная дисперсия света в призме',
+    svg:`<svg viewBox="0 0 300 120">
+      <polygon points="100,100 150,20 200,100" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="20" y1="75" x2="120" y2="62" stroke="#f8fafc" stroke-width="3"/>
+      <line x1="120" y1="62" x2="180" y2="55" stroke="#ef4444" stroke-width="2"/>
+      <line x1="180" y1="55" x2="275" y2="65" stroke="#ef4444" stroke-width="2.5"/>
+      <line x1="120" y1="62" x2="185" y2="75" stroke="#8b5cf6" stroke-width="2"/>
+      <line x1="185" y1="75" x2="275" y2="100" stroke="#8b5cf6" stroke-width="2.5"/>
+      <text x="245" y="57" fill="#fca5a5" font-size="10" font-weight="bold">красный</text>
+      <text x="230" y="109" fill="#c4b5fd" font-size="10" font-weight="bold">фиолетовый</text>
+    </svg>`,
+    text:'Меньше всего преломляется <b>красный</b> луч (верхний), сильнее всего — <b>фиолетовый</b> (нижний).'
+  },
+  {
+    cat:'Правила и свойства',
+    title:'Правила правой и левой руки',
+    svg:'',
+    text:'• <b>Левая рука:</b> направление силы Ампера и силы Лоренца.<br>• <b>Правая рука (буравчик):</b> направление линий магнитной индукции B вокруг тока.<br>• Вне магнита линии B направлены от <b>N (север)</b> к <b>S (юг)</b>.'
+  },
+  {
+    cat:'Правила и свойства',
+    title:'Свойства света и переводы температур',
+    svg:'',
+    text:'• При переходе света из одной среды в другую <b>частота ν не меняется</b> (меняются скорость и длина волны).<br>• Перевод температур: <b>T(K) = t(°C) + 273</b>. Изменения равны: <b>ΔT = Δt</b>.'
+  }
+];
+
+let activeGraphCat = 'Все';
+function renderGraphChips() {
+  document.getElementById('graphChips').innerHTML = GRAPH_CATS.map(c =>
+    `<div class="chip ${c === activeGraphCat ? 'active' : ''}" onclick="activeGraphCat='${c}';renderGraphChips();renderGraphs();">${c}</div>`
+  ).join('');
+}
+function renderGraphs() {
+  const list = GRAPH_ITEMS.filter(g => activeGraphCat === 'Все' || g.cat === activeGraphCat);
+  document.getElementById('graphsList').innerHTML = list.map(g =>
+    `<div class="scheme-card">
+      <div class="scheme-title">${g.title}</div>
+      ${g.svg ? `<div class="scheme-svg-wrap">${g.svg}</div>` : ''}
+      <div style="font-size:13.5px;color:#d1d5db;line-height:1.55;">${g.text}</div>
+    </div>`
+  ).join('');
+}
+
+// ==================== ФИЗИЧЕСКИЕ ПОСТОЯННЫЕ ====================
+const CONSTANTS = [
+  { sym:'g', name:'Ускорение свободного падения', val:'9.81 ≈ 10 м/с²' },
+  { sym:'G', name:'Гравитационная постоянная', val:'6.67·10⁻¹¹ Н·м²/кг²' },
+  { sym:'R', name:'Универсальная газовая постоянная', val:'8.31 Дж/(моль·К)' },
+  { sym:'k', name:'Постоянная Больцмана', val:'1.38·10⁻²³ Дж/К' },
+  { sym:'Nₐ', name:'Число Авогадро', val:'6.02·10²³ моль⁻¹' },
+  { sym:'e', name:'Элементарный заряд', val:'1.6·10⁻¹⁹ Кл' },
+  { sym:'mₑ', name:'Масса электрона', val:'9.1·10⁻³¹ кг' },
+  { sym:'mₚ', name:'Масса протона', val:'1.67·10⁻²⁷ кг' },
+  { sym:'c', name:'Скорость света в вакууме', val:'3·10⁸ м/с' },
+  { sym:'h', name:'Постоянная Планка', val:'6.63·10⁻³⁴ Дж·с' },
+  { sym:'kₑ', name:'Коэффициент закона Кулона', val:'9·10⁹ Н·м²/Кл²' },
+  { sym:'ε₀', name:'Электрическая постоянная', val:'8.85·10⁻¹² Ф/м' },
+  { sym:'μ₀', name:'Магнитная постоянная', val:'1.26·10⁻⁶ Гн/м' },
+  { sym:'а.е.м.', name:'Атомная единица массы', val:'1.66·10⁻²⁷ кг' }
+];
+
+// ==================== ПЕРЕВОД В СИ ====================
+const SI_TASKS = [
+  { q:'1 см³ = ? м³', ans:'10⁻⁶', opts:['10⁻⁶','10⁻³','10⁻⁴','10⁻²'], rule:'1 см = 10⁻² м → 1 см³ = (10⁻²)³ = 10⁻⁶ м³.' },
+  { q:'1 дм³ = ? м³', ans:'10⁻³', opts:['10⁻³','10⁻²','10⁻⁶','0.1'], rule:'1 дм = 0.1 м → 1 дм³ = 10⁻³ м³ (1 литр).' },
+  { q:'5 л = ? м³', ans:'0.005', opts:['0.005','0.05','0.5','5000'], rule:'1 л = 10⁻³ м³ → 5 л = 0.005 м³.' },
+  { q:'1 мм³ = ? м³', ans:'10⁻⁹', opts:['10⁻⁹','10⁻⁶','10⁻³','10⁻¹²'], rule:'1 мм = 10⁻³ м → 1 мм³ = (10⁻³)³ = 10⁻⁹ м³.' },
+  { q:'250 мл = ? м³', ans:'2.5·10⁻⁴', opts:['2.5·10⁻⁴','2.5·10⁻³','2.5·10⁻²','0.25'], rule:'1 мл = 1 см³ = 10⁻⁶ м³ → 250·10⁻⁶ = 2.5·10⁻⁴ м³.' },
+  { q:'36 км/ч = ? м/с', ans:'10', opts:['10','12','15','18'], rule:'Делим на 3.6: 36 / 3.6 = 10 м/с.' },
+  { q:'1 г/см³ = ? кг/м³', ans:'1000', opts:['1000','100','10','0.001'], rule:'Умножаем на 1000: 1 г/см³ = 1000 кг/м³.' },
+  { q:'2.5 кПа = ? Па', ans:'2500', opts:['2500','250','25000','0.0025'], rule:'кило (к) = 10³ → 2.5·1000 = 2500 Па.' },
+  { q:'40 мкФ = ? Ф', ans:'4·10⁻⁵', opts:['4·10⁻⁵','4·10⁻⁶','4·10⁻³','4·10⁻⁹'], rule:'микро (мк) = 10⁻⁶ → 40·10⁻⁶ = 4·10⁻⁵ Ф.' }
+];
+
+// ==================== СОСТОЯНИЕ И localStorage ====================
+const STORAGE_KEY = 'ce_physics_trainer_final_v1';
+const defaultState = {
+  name: 'Ученик 11Б',
+  regDate: '23.12.2026',
+  streak: 1,
+  dailyGoal: 10,
+  todaySolved: 0,
+  totalSolved: 0,
+  totalCorrect: 0,
+  testsDone: 0,
+  learnedIds: [],
+  favorites: ['k1', 'e1', 'c1'],
+  mistakes: [],
+  catStats: {}
+};
+
+let state = loadState();
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? { ...defaultState, ...JSON.parse(raw) } : { ...defaultState };
+  } catch (e) { return { ...defaultState }; }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  updateGlobalUI();
+}
+
+// ==================== НАВИГАЦИЯ С ИСТОРИЕЙ ====================
+const VIEW_TITLES = {
+  today:'Сегодня', topics:'Темы', electrostatics:'Электростатика и схемы',
+  graphs:'Графики и правила', constants:'Постоянные', formulas:'Формулы',
+  tests:'Тесты', progress:'Прогресс', settings:'Настройки'
+};
+const MAIN_TABS = ['today','topics','formulas','tests','progress','settings'];
+let currentView = 'today';
+let viewHistory = [];
+
+function navigateTo(view, pushHistory = true) {
+  if (pushHistory && currentView !== view) {
+    viewHistory.push(currentView);
+    if (viewHistory.length > 20) viewHistory.shift();
+  }
+  currentView = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  document.getElementById('headerTitle').textContent = VIEW_TITLES[view] || 'Сегодня';
+
+  const navHighlight = MAIN_TABS.includes(view) ? view : 'topics';
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === navHighlight));
+
+  if (view === 'formulas') { renderCategoryChips(); renderFormulas(); }
+  if (view === 'graphs') { renderGraphChips(); renderGraphs(); }
+  if (view === 'constants') { renderConstants(); }
+  if (view === 'progress') { renderProgress(); }
+  if (view === 'settings') {
+    document.getElementById('settingName').value = state.name;
+    document.getElementById('settingRegDate').textContent = state.regDate;
+    document.querySelectorAll('.goal-btn').forEach(btn => {
+      const active = Number(btn.dataset.goal) === state.dailyGoal;
+      btn.style.borderColor = active ? 'var(--accent)' : '#353f57';
+      btn.style.background = active ? 'rgba(59,130,246,0.22)' : 'var(--surface-2)';
+    });
+  }
+  document.getElementById('content').scrollTop = 0;
+}
+
+function goBack() {
+  if (document.getElementById('quizArea').style.display === 'block' || document.getElementById('quizResult').style.display === 'block') {
+    closeQuiz();
+    return;
+  }
+  if (viewHistory.length > 0) {
+    navigateTo(viewHistory.pop(), false);
+  } else if (currentView !== 'today') {
+    navigateTo('today', false);
+  } else {
+    showToast('Вы на главном экране');
+  }
+}
+
+function updateGlobalUI() {
+  document.getElementById('profileName').textContent = state.name;
+  document.getElementById('profileAvatar').textContent = (state.name || 'У')[0].toUpperCase();
+  document.getElementById('profileMeta').textContent = `С ${state.regDate} • День ${state.streak}`;
+  document.getElementById('topStreak').textContent = state.streak;
+  document.getElementById('cardStreak').textContent = state.streak;
+  document.getElementById('todaySolved').textContent = state.todaySolved;
+  document.getElementById('goalText').textContent = state.dailyGoal;
+  document.getElementById('todayMistakesSub').textContent = `Ошибок в очереди: ${state.mistakes.length}`;
+  document.getElementById('testsMistakesText').textContent = `Ошибок в очереди: ${state.mistakes.length}`;
+  document.getElementById('heroHeadline').textContent =
+    state.todaySolved >= state.dailyGoal ? 'Дневная цель выполнена!' : 'Реши задания — укрепи серию';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ==================== ТЕМЫ ====================
+function renderTopicsGrid() {
+  const badge = document.getElementById('totalFormulasBadge');
+  if (badge) badge.textContent = `${FORMULAS.length} формул`;
+  document.getElementById('topicsGrid').innerHTML = SECTIONS.map(s => {
+    const cnt = FORMULAS.filter(f => f.cat === s).length;
+    return `<div class="topic-tile" onclick="openSectionFormulas('${s}')">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${s}</div>
+      <div class="small muted">${cnt} формул</div>
+    </div>`;
+  }).join('');
+}
+function openSectionFormulas(sec) {
+  activeCategory = sec;
+  navigateTo('formulas');
+}
+
+// ==================== ФОРМУЛЫ И КАРТОЧКИ ====================
+let activeCategory = 'Все';
+let onlyFavs = false;
+let formulaMode = 'list';
+let fcIdx = 0;
+let filteredFormulas = [...FORMULAS];
+
+function setFormulaViewMode(mode) {
+  formulaMode = mode;
+  document.getElementById('modeListBtn').classList.toggle('active', mode === 'list');
+  document.getElementById('modeCardBtn').classList.toggle('active', mode === 'cards');
+  document.getElementById('formulasList').style.display = mode === 'list' ? 'block' : 'none';
+  document.getElementById('flashcardsWrap').style.display = mode === 'cards' ? 'block' : 'none';
+  fcIdx = 0;
+  renderFormulas();
+}
+
+function renderCategoryChips() {
+  const cats = ['Все', ...SECTIONS];
+  document.getElementById('categoryChips').innerHTML = cats.map(c =>
+    `<div class="chip ${c === activeCategory ? 'active' : ''}" onclick="activeCategory='${c}';renderCategoryChips();renderFormulas();">${c}</div>`
+  ).join('');
+}
+
+function toggleFavFilter() {
+  onlyFavs = !onlyFavs;
+  const b = document.getElementById('favFilterBtn');
+  b.textContent = onlyFavs ? '★ Избранное' : '☆ Избранное';
+  b.style.borderColor = onlyFavs ? 'var(--gold)' : '#353f57';
+  renderFormulas();
+}
+
+function toggleFav(id) {
+  if (state.favorites.includes(id)) state.favorites = state.favorites.filter(x => x !== id);
+  else state.favorites.push(id);
+  saveState();
+  renderFormulas();
+}
+
+function renderFormulas() {
+  const q = (document.getElementById('formulaSearch').value || '').toLowerCase();
+  filteredFormulas = FORMULAS.filter(f => {
+    if (activeCategory !== 'Все' && f.cat !== activeCategory) return false;
+    if (onlyFavs && !state.favorites.includes(f.id)) return false;
+    if (q && !f.name.toLowerCase().includes(q) && !f.cat.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('formulasCount').textContent = `${filteredFormulas.length} формул`;
+
+  if (formulaMode === 'cards') { renderFlashcard(); return; }
+
+  const list = document.getElementById('formulasList');
+  if (!filteredFormulas.length) {
+    list.innerHTML = `<div class="muted" style="text-align:center;padding:24px;">Ничего не найдено</div>`;
+    return;
+  }
+  list.innerHTML = filteredFormulas.map(f => {
+    const isFav = state.favorites.includes(f.id);
+    return `<div class="formula-card">
+      <div class="card-row">
+        <div>
+          <span class="badge-cat" style="margin-bottom:4px;">${f.cat}</span>
+          <div style="font-weight:700;font-size:14px;">${f.name}</div>
+        </div>
+        <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFav('${f.id}')">${isFav ? '★' : '☆'}</button>
+      </div>
+      <div class="formula-math">${f.html}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderFlashcard() {
+  if (!filteredFormulas.length) {
+    document.getElementById('fcCounter').textContent = '0 / 0';
+    document.getElementById('fcFront').textContent = 'Нет формул';
+    document.getElementById('fcBack').style.display = 'none';
+    return;
+  }
+  const f = filteredFormulas[fcIdx % filteredFormulas.length];
+  document.getElementById('fcCounter').textContent = `${(fcIdx % filteredFormulas.length) + 1} / ${filteredFormulas.length}`;
+  document.getElementById('fcCat').textContent = f.cat;
+  document.getElementById('fcFront').textContent = f.name;
+  document.getElementById('fcBack').innerHTML = f.html;
+  document.getElementById('fcBack').style.display = 'none';
+  document.getElementById('fcTip').textContent = 'Нажми, чтобы перевернуть';
+}
+function flipFlashcard() {
+  const b = document.getElementById('fcBack');
+  const open = b.style.display === 'block';
+  b.style.display = open ? 'none' : 'block';
+  document.getElementById('fcTip').textContent = open ? 'Нажми, чтобы перевернуть' : 'Нажми ещё раз, чтобы скрыть';
+}
+function stepFlashcard(dir) {
+  if (!filteredFormulas.length) return;
+  fcIdx = (fcIdx + dir + filteredFormulas.length) % filteredFormulas.length;
+  renderFlashcard();
+}
+
+function renderConstants() {
+  const q = (document.getElementById('constSearch').value || '').toLowerCase();
+  const rows = CONSTANTS.filter(c => !q || c.name.toLowerCase().includes(q) || c.sym.toLowerCase().includes(q));
+  document.getElementById('constantsList').innerHTML = rows.map(c =>
+    `<div class="const-row">
+      <div class="const-sym">${c.sym}</div>
+      <div style="flex:1;font-size:13px;color:#d1d5db;">${c.name}</div>
+      <div class="const-val">${c.val}</div>
+    </div>`
+  ).join('');
+}
+
+// ==================== ТЕСТЫ ====================
+let quiz = null;
+let timerInterval = null;
+const KB_KEYS = ['α','β','Δ','ρ','μ','π','ν','ω','λ','φ','ε','√','²','₀','₁','₂','/','='];
+
+function populateTestSelect() {
+  const sel = document.getElementById('testSectionSelect');
+  sel.innerHTML = `<option value="Все">Все разделы</option>` + SECTIONS.map(s => `<option value="${s}">${s}</option>`).join('');
+}
+
+function startQuiz(mode) {
+  navigateTo('tests');
+  const chosen = document.getElementById('testSectionSelect').value || 'Все';
+  const pool = chosen === 'Все' ? FORMULAS : FORMULAS.filter(f => f.cat === chosen);
+  let questions = [];
+
+  if (mode === 'quick') {
+    const f = FORMULAS[Math.floor(Math.random() * FORMULAS.length)];
+    questions = [makeMcq(f)];
+  } else if (mode === 'mcq10') {
+    questions = [...pool].sort(() => Math.random() - 0.5).slice(0, 10).map(makeMcq);
+  } else if (mode === 'input') {
+    questions = [...pool].sort(() => Math.random() - 0.5).slice(0, 8)
+      .map(f => ({ kind:'input', id:f.id, cat:f.cat, name:f.name, raw:f.raw, html:f.html }));
+  } else if (mode === 'si') {
+    questions = [...SI_TASKS].sort(() => Math.random() - 0.5)
+      .map((t, i) => ({ kind:'si', id:'si_' + i, cat:'Перевод в СИ', q:t.q, ans:t.ans, opts:t.opts, rule:t.rule }));
+  } else if (mode === 'exam') {
+    const fp = [...FORMULAS].sort(() => Math.random() - 0.5).slice(0, 10).map(makeMcq);
+    const sp = [...SI_TASKS].sort(() => Math.random() - 0.5).slice(0, 5)
+      .map((t, i) => ({ kind:'si', id:'si_e_' + i, cat:'Перевод в СИ', q:t.q, ans:t.ans, opts:t.opts, rule:t.rule }));
+    questions = [...fp, ...sp].sort(() => Math.random() - 0.5);
+  } else if (mode === 'mistakes') {
+    if (!state.mistakes.length) { showToast('Ошибок пока нет!'); return; }
+    questions = state.mistakes.map(m => m.kind === 'si' ? m : makeMcq(m));
+  }
+
+  quiz = { mode, questions, idx: 0, score: 0, wrongList: [], seconds: 0, answered: false };
+  document.getElementById('testsMenu').style.display = 'none';
+  document.getElementById('quizResult').style.display = 'none';
+  document.getElementById('quizArea').style.display = 'block';
+
+  clearInterval(timerInterval);
+  if (mode === 'exam') {
+    timerInterval = setInterval(() => {
+      quiz.seconds++;
+      const m = String(Math.floor(quiz.seconds / 60)).padStart(2, '0');
+      const s = String(quiz.seconds % 60).padStart(2, '0');
+      document.getElementById('quizTimer').textContent = `⏱ ${m}:${s}`;
+    }, 1000);
+  } else {
+    document.getElementById('quizTimer').textContent = '';
+  }
+  renderQuestion();
+}
+
+function makeMcq(f) {
+  const others = FORMULAS.filter(x => x.id !== f.id).sort(() => Math.random() - 0.5).slice(0, 3);
+  return { kind:'mcq', id:f.id, cat:f.cat, name:f.name, raw:f.raw, html:f.html, opts:[f, ...others].sort(() => Math.random() - 0.5) };
+}
+
+function renderQuestion() {
+  const q = quiz.questions[quiz.idx];
+  quiz.answered = false;
+  document.getElementById('quizCounter').textContent = `${quiz.idx + 1} / ${quiz.questions.length}`;
+  document.getElementById('quizProgress').style.width = ((quiz.idx + 1) / quiz.questions.length * 100) + '%';
+  document.getElementById('quizCat').textContent = q.cat;
+  document.getElementById('quizFeedback').className = 'feedback-box';
+  document.getElementById('quizNextBtn').style.display = 'none';
+
+  const optBox = document.getElementById('quizOptions');
+  const inpWrap = document.getElementById('quizInputWrap');
+  optBox.innerHTML = '';
+
+  if (q.kind === 'mcq') {
+    document.getElementById('quizQuestion').textContent = q.name;
+    document.getElementById('quizHint').textContent = 'Выбери правильную формулу:';
+    inpWrap.style.display = 'none';
+    optBox.style.display = 'flex';
+    q.opts.forEach(o => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.innerHTML = o.html;
+      btn.onclick = () => checkMcq(btn, o.id === q.id, q);
+      optBox.appendChild(btn);
+    });
+  } else if (q.kind === 'si') {
+    document.getElementById('quizQuestion').textContent = q.q;
+    document.getElementById('quizHint').textContent = 'Выбери правильное значение в СИ:';
+    inpWrap.style.display = 'none';
+    optBox.style.display = 'flex';
+    [...q.opts].sort(() => Math.random() - 0.5).forEach(val => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.textContent = val;
+      btn.onclick = () => checkSi(btn, val === q.ans, q);
+      optBox.appendChild(btn);
+    });
+  } else {
+    document.getElementById('quizQuestion').textContent = q.name;
+    document.getElementById('quizHint').textContent = 'Введи формулу (пробелы не учитываются):';
+    optBox.style.display = 'none';
+    inpWrap.style.display = 'block';
+    document.getElementById('quizInput').value = '';
+    const kb = document.getElementById('virtKb');
+    kb.innerHTML = '';
+    KB_KEYS.forEach(k => {
+      const b = document.createElement('button');
+      b.className = 'kb-key';
+      b.textContent = k;
+      b.onclick = () => {
+        const inp = document.getElementById('quizInput');
+        inp.value += k;
+        inp.focus();
+      };
+      kb.appendChild(b);
+    });
+  }
+}
+
+function norm(s) {
+  return (s || '').toLowerCase().replace(/\s+/g, '').replace(/[·*]/g, '').replace(/−/g, '-');
+}
+
+function submitInputAnswer() {
+  if (quiz.answered) return;
+  const q = quiz.questions[quiz.idx];
+  const ok = norm(document.getElementById('quizInput').value) === norm(q.raw);
+  recordResult(ok, q);
+  const fb = document.getElementById('quizFeedback');
+  fb.className = 'feedback-box ' + (ok ? 'ok' : 'err');
+  fb.innerHTML = ok ? `✅ Верно! <b>${q.html}</b>` : `❌ Правильно: <b>${q.html}</b> (${q.raw})`;
+  document.getElementById('quizNextBtn').style.display = 'inline-flex';
+}
+
+function revealInputAnswer() {
+  if (quiz.answered) return;
+  const q = quiz.questions[quiz.idx];
+  recordResult(false, q);
+  const fb = document.getElementById('quizFeedback');
+  fb.className = 'feedback-box err';
+  fb.innerHTML = `Ответ: <b>${q.html}</b> (${q.raw})`;
+  document.getElementById('quizNextBtn').style.display = 'inline-flex';
+}
+
+function checkMcq(btn, ok, q) {
+  if (quiz.answered) return;
+  recordResult(ok, q);
+  btn.classList.add(ok ? 'correct' : 'wrong');
+  const fb = document.getElementById('quizFeedback');
+  fb.className = 'feedback-box ' + (ok ? 'ok' : 'err');
+  fb.innerHTML = ok ? `✅ Верно! <b>${q.html}</b>` : `❌ Правильный ответ: <b>${q.html}</b>`;
+  document.getElementById('quizNextBtn').style.display = 'inline-flex';
+}
+
+function checkSi(btn, ok, q) {
+  if (quiz.answered) return;
+  recordResult(ok, q);
+  btn.classList.add(ok ? 'correct' : 'wrong');
+  const fb = document.getElementById('quizFeedback');
+  fb.className = 'feedback-box ' + (ok ? 'ok' : 'err');
+  fb.innerHTML = (ok ? '✅ Верно! ' : `❌ Ответ: <b>${q.ans}</b>. `) + q.rule;
+  document.getElementById('quizNextBtn').style.display = 'inline-flex';
+}
+
+function recordResult(ok, q) {
+  quiz.answered = true;
+  state.todaySolved++;
+  state.totalSolved++;
+  if (!state.catStats[q.cat]) state.catStats[q.cat] = { solved:0, correct:0 };
+  state.catStats[q.cat].solved++;
+  if (ok) {
+    quiz.score++;
+    state.totalCorrect++;
+    state.catStats[q.cat].correct++;
+    if (q.kind !== 'si' && !state.learnedIds.includes(q.id)) state.learnedIds.push(q.id);
+    state.mistakes = state.mistakes.filter(m => m.id !== q.id);
+  } else {
+    quiz.wrongList.push(q);
+    if (!state.mistakes.some(m => m.id === q.id)) state.mistakes.push(q);
+  }
+  saveState();
+}
+
+function nextQuestion() {
+  quiz.idx++;
+  if (quiz.idx >= quiz.questions.length) finishQuiz();
+  else renderQuestion();
+}
+
+function finishQuiz() {
+  clearInterval(timerInterval);
+  state.testsDone++;
+  saveState();
+  document.getElementById('quizArea').style.display = 'none';
+  document.getElementById('quizResult').style.display = 'block';
+  const total = quiz.questions.length;
+  const pct = Math.round((quiz.score / total) * 100);
+  document.getElementById('resScore').textContent = `${quiz.score}/${total}`;
+  document.getElementById('resPct').textContent = `${pct}%`;
+  document.getElementById('resEmoji').textContent = pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '💪';
+  document.getElementById('resSub').textContent = quiz.mode === 'exam' ? 'Пробный экзамен завершён' : 'Тренировка завершена';
+  document.getElementById('resMistakesList').innerHTML = quiz.wrongList.length
+    ? `<div class="small muted" style="margin-bottom:4px;">Добавлено в «Работу над ошибками»:</div>` +
+      quiz.wrongList.map(w => `<div class="small">• ${w.name || w.q}</div>`).join('')
+    : `<div class="small" style="color:var(--green);">Без единой ошибки!</div>`;
+}
+
+function closeQuiz() {
+  clearInterval(timerInterval);
+  document.getElementById('quizArea').style.display = 'none';
+  document.getElementById('quizResult').style.display = 'none';
+  document.getElementById('testsMenu').style.display = 'block';
+}
+
+// ==================== ПРОГРЕСС ====================
+function renderProgress() {
+  document.getElementById('stTotalSolved').textContent = state.totalSolved;
+  const acc = state.totalSolved ? Math.round((state.totalCorrect / state.totalSolved) * 100) : 0;
+  document.getElementById('stAccuracy').textContent = acc + '%';
+  document.getElementById('stTestsDone').textContent = state.testsDone;
+  document.getElementById('stLearned').textContent = state.learnedIds.length;
+
+  const cats = [...SECTIONS, 'Перевод в СИ'];
+  document.getElementById('sectionProgressList').innerHTML = cats.map(c => {
+    const s = state.catStats[c] || { solved:0, correct:0 };
+    const p = s.solved ? Math.round((s.correct / s.solved) * 100) : 0;
+    return `<div style="margin-bottom:10px;">
+      <div class="card-row small" style="margin-bottom:4px;">
+        <span>${c}</span>
+        <span class="muted">${s.correct}/${s.solved} (${p}%)</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill ${p >= 75 ? 'green' : ''}" style="width:${p}%"></div></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('progressMistakesList').innerHTML = state.mistakes.length
+    ? state.mistakes.map(m => `<div style="padding:4px 0;border-bottom:1px solid var(--border);color:#fff;">• ${m.name || m.q}</div>`).join('')
+    : 'Ошибок пока нет.';
+}
+
+// ==================== НАСТРОЙКИ ====================
+function saveName() {
+  const name = document.getElementById('settingName').value.trim();
+  if (name) state.name = name;
+  saveState();
+  showToast('Имя сохранено');
+}
+function setDailyGoal(g) {
+  state.dailyGoal = g;
+  saveState();
+  navigateTo('settings', false);
+  showToast(`Цель: ${g} заданий в день`);
+}
+function clearMistakes() {
+  state.mistakes = [];
+  saveState();
+  showToast('Список ошибок очищен');
+}
+function openResetModal() { document.getElementById('resetModal').classList.add('open'); }
+function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
+function confirmResetAll() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  state = { ...defaultState };
+  saveState();
+  closeResetModal();
+  navigateTo('today', false);
+  showToast('Прогресс сброшен');
+}
+
+// ==================== СТАРТ ====================
+// Инициализация Telegram Mini App (если открыто внутри Telegram)
+(function initTelegramWebApp() {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return;
+  try {
+    tg.ready();
+    tg.expand();
+    if (tg.setHeaderColor) tg.setHeaderColor('#151923');
+    if (tg.setBackgroundColor) tg.setBackgroundColor('#0b0d12');
+    const tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if (tgUser && state.name === defaultState.name) {
+      const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();
+      if (fullName) {
+        state.name = fullName;
+        saveState();
+      }
+    }
+  } catch (e) {}
+})();
+
+updateGlobalUI();
+renderTopicsGrid();
+populateTestSelect();
+renderCategoryChips();
+renderFormulas();
+renderGraphChips();
+renderGraphs();
+renderConstants();
+</script>
+</body>
+</html>
