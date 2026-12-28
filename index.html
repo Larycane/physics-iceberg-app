@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ЦЭ Физика — Айсберг</title>
+  <title>ЦЭ Физика — Тренажёр (РИКЗ)</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -154,6 +154,19 @@
       align-items: center;
       gap: 4px;
       white-space: nowrap;
+      transition: 0.2s;
+    }
+    .badge-streak.inactive {
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.32);
+      color: var(--muted);
+    }
+    .streak-flame {
+      transition: filter 0.2s, opacity 0.2s;
+    }
+    .streak-flame.inactive {
+      filter: grayscale(100%);
+      opacity: 0.65;
     }
 
     /* ПРОКРУЧИВАЕМАЯ ОБЛАСТЬ */
@@ -314,6 +327,50 @@
     }
     .circle-counter .num { font-size: 28px; font-weight: 800; line-height: 1; }
     .circle-counter .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    
+    /* КОМПАКТНЫЙ ВИДЖЕТ ЦЕЛИ НА СЕГОДНЯ */
+    .goal-widget {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .goal-widget-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+    }
+    .goal-quick-btn {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.light-theme .goal-quick-btn {
+      color: #dc2626;
+    }
+    .pace-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
 
     /* КНОПКИ */
     .btn {
@@ -802,7 +859,7 @@
     </div>
     <div class="screen-title" id="headerTitle">Сегодня</div>
     <div class="streak-wrap">
-      <div class="badge-streak" title="Серия дней">🔥 <span id="topStreak">1</span></div>
+      <div class="badge-streak" id="topStreakBadge" title="Серия дней"><span class="streak-flame" id="topFlame">🔥</span> <span id="topStreak">1</span></div>
     </div>
   </header>
 
@@ -818,7 +875,7 @@
           <div class="profile-meta" id="profileMeta">С 23.12.2026 • День 1</div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:14px;font-weight:800;color:var(--orange);">🔥 <span id="cardStreak">1</span> дн.</div>
+          <div id="cardStreakWrap" style="font-size:14px;font-weight:800;color:var(--orange);"><span class="streak-flame" id="cardFlame">🔥</span> <span id="cardStreak">1</span> дн.</div>
           <div class="small muted">серия</div>
         </div>
       </div>
@@ -833,6 +890,19 @@
             <div style="font-size:15px;font-weight:800;margin-bottom:8px;" id="heroHeadline">Реши задания — укрепи серию</div>
             <button class="btn btn-outline" onclick="startQuiz('mcq10')">Решить 1 задание</button>
             <div class="small muted" style="margin-top:7px;">Цель: <span id="goalText">10</span> заданий в день</div>
+          </div>
+        </div>
+        <div class="goal-widget">
+          <div class="goal-widget-row">
+            <span id="goalRemainText" style="font-weight:700;">Осталось до серии: 10</span>
+            <span id="goalPctText" class="muted">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="goalProgressBar" style="width:0%"></div>
+          </div>
+          <div class="goal-quick-btn" id="quickMistakeBtn" onclick="startQuiz('mistakes')" style="display:none;">
+            <span>🔥 Быстро закрыть 1 ошибку</span>
+            <span id="quickMistakeCount">1 ›</span>
           </div>
         </div>
       </div>
@@ -916,6 +986,15 @@
         <div class="plan-body">
           <div class="plan-title">Физические постоянные</div>
           <div class="plan-sub">все школьные константы с единицами СИ</div>
+        </div>
+        <div class="chevron">›</div>
+      </div>
+
+      <div class="plan-item" onclick="navigateTo('symbols')">
+        <div class="plan-tag tag-blue">Ω</div>
+        <div class="plan-body">
+          <div class="plan-title">Обозначения физических величин</div>
+          <div class="plan-sub">справочник букв, греческих символов и единиц СИ</div>
         </div>
         <div class="chevron">›</div>
       </div>
@@ -1162,6 +1241,13 @@
       <div class="card" id="constantsList"></div>
     </section>
 
+    <!-- 5b. ОБОЗНАЧЕНИЯ ФИЗИЧЕСКИХ ВЕЛИЧИН (СПРАВОЧНИК БУКВ) -->
+    <section id="view-symbols" class="view">
+      <input type="text" class="search-input" id="symbolSearch" placeholder="Поиск буквы, величины или единицы..." oninput="renderSymbols()" />
+      <div class="chips-scroll" id="symbolChips"></div>
+      <div class="card" id="symbolsList"></div>
+    </section>
+
     <!-- 6. ФОРМУЛЫ -->
     <section id="view-formulas" class="view">
       <div class="tabs-row">
@@ -1206,7 +1292,7 @@
           <div class="mode-icon">🎯</div>
           <div>
             <div style="font-weight:700;font-size:15px;">Выбор из 4 вариантов</div>
-            <div class="small muted">Выбери правильную формулу (10 вопросов)</div>
+            <div class="small muted">Выбери правильную формулу (бесконечный режим)</div>
           </div>
         </div>
 
@@ -1214,7 +1300,7 @@
           <div class="mode-icon">⌨️</div>
           <div>
             <div style="font-weight:700;font-size:15px;">Самостоятельный ввод формулы</div>
-            <div class="small muted">Удобная мобильная клавиатура α, β, Δ, ρ, μ, π…</div>
+            <div class="small muted">Удобная мобильная клавиатура α, β, Δ, ρ, μ, π… (бесконечный режим)</div>
           </div>
         </div>
 
@@ -1222,7 +1308,23 @@
           <div class="mode-icon">📐</div>
           <div>
             <div style="font-weight:700;font-size:15px;">Перевод величин в СИ</div>
-            <div class="small muted">Акцент на м³, л, мл, см³, мм³, дм³, км/ч, г/см³, кПа</div>
+            <div class="small muted">Акцент на м³, л, мл, см³, мм³, дм³, км/ч, г/см³, кПа (бесконечный режим)</div>
+          </div>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('dims')">
+          <div class="mode-icon">📏</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Размерности и приставки (в СИ)</div>
+            <div class="small muted">мк, н, к, М, Г, площади/объёмы и перевод единиц вроде Н, Дж, Вт, Па в СИ</div>
+          </div>
+        </div>
+
+        <div class="mode-card" onclick="startQuiz('vars')">
+          <div class="mode-icon">🔍</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">Формула → Величины и спрятанная переменная</div>
+            <div class="small muted">Что означает символ в формуле и какую величину он выражает</div>
           </div>
         </div>
 
@@ -1247,7 +1349,10 @@
         <div class="card-row" style="margin-bottom:10px;">
           <button class="btn btn-outline btn-sm" onclick="closeQuiz()">← К режимам</button>
           <div class="small muted" id="quizCounter">1 / 10</div>
-          <div class="small" style="font-weight:800;color:var(--orange);" id="quizTimer"></div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="pace-pill" id="quizPace" style="display:none;">⏱ 0 с/вопр</span>
+            <div class="small" style="font-weight:800;color:var(--orange);" id="quizTimer"></div>
+          </div>
         </div>
         <div class="progress-bar" style="margin-bottom:12px;">
           <div class="progress-fill" id="quizProgress" style="width:10%"></div>
@@ -1272,6 +1377,7 @@
           </div>
           <div class="feedback-box" id="quizFeedback"></div>
           <button class="btn btn-primary" id="quizNextBtn" style="display:none;margin-top:12px;" onclick="nextQuestion()">Дальше →</button>
+          <button class="btn btn-danger" id="quizFinishBtn" style="display:none;margin-top:10px;" onclick="finishQuiz()">Закончить тренировку</button>
         </div>
       </div>
 
@@ -2089,6 +2195,41 @@ const SI_TASKS = [
   { q:'40 мкФ = ? Ф', ans:'4·10⁻⁵', opts:['4·10⁻⁵','4·10⁻⁶','4·10⁻³','4·10⁻⁹'], rule:'микро (мк) = 10⁻⁶ → 40·10⁻⁶ = 4·10⁻⁵ Ф.' }
 ];
 
+// ==================== РАЗМЕРНОСТИ, ПРИСТАВКИ И ЕДИНИЦЫ СИ ====================
+const DIM_TASKS = [
+  { q:'Ньютон (Н) в основных единицах СИ:', ans:'кг·м/с²', opts:['кг·м/с²','кг·м²/с²','кг·м/с','кг/м·с²'], rule:'Из F = m·a: [F] = кг · м/с² = кг·м/с².' },
+  { q:'Джоуль (Дж) в основных единицах СИ:', ans:'кг·м²/с²', opts:['кг·м²/с²','кг·м/с²','кг·м²/с³','кг·м/с'], rule:'Из A = F·s: [A] = Н·м = (кг·м/с²)·м = кг·м²/с².' },
+  { q:'Ватт (Вт) в основных единицах СИ:', ans:'кг·м²/с³', opts:['кг·м²/с³','кг·м²/с²','кг·м/с³','Н·м'], rule:'Из P = A/t: [P] = Дж/с = кг·м²/с³.' },
+  { q:'Паскаль (Па) в основных единицах СИ:', ans:'кг/(м·с²)', opts:['кг/(м·с²)','кг·м/с²','кг/(м²·с²)','кг·м²/с²'], rule:'Из p = F/S: [p] = Н/м² = (кг·м/с²)/м² = кг/(м·с²).' },
+  { q:'Кулон (Кл) в основных единицах СИ:', ans:'А·с', opts:['А·с','А/с','В·с','Дж/А'], rule:'Из q = I·t: [q] = А·с.' },
+  { q:'Приставка «микро» (мк) означает:', ans:'10⁻⁶', opts:['10⁻⁶','10⁻³','10⁻⁹','10⁻¹²'], rule:'м (милли) = 10⁻³, мк (микро) = 10⁻⁶, н (нано) = 10⁻⁹.' },
+  { q:'Приставка «нано» (н) означает:', ans:'10⁻⁹', opts:['10⁻⁹','10⁻⁶','10⁻¹²','10⁻³'], rule:'н (нано) = 10⁻⁹, п (пико) = 10⁻¹².' },
+  { q:'Приставка «Мега» (М) означает:', ans:'10⁶', opts:['10⁶','10³','10⁹','10⁴'], rule:'к (кило) = 10³, М (Мега) = 10⁶, Г (Гига) = 10⁹.' },
+  { q:'Приставка «Гига» (Г) означает:', ans:'10⁹', opts:['10⁹','10⁶','10¹²','10³'], rule:'Г (Гига) = 10⁹.' },
+  { q:'1 см² = ? м²', ans:'10⁻⁴', opts:['10⁻⁴','10⁻²','10⁻⁶','10⁻³'], rule:'1 см = 10⁻² м → 1 см² = (10⁻²)² = 10⁻⁴ м².' },
+  { q:'1 мм² = ? м²', ans:'10⁻⁶', opts:['10⁻⁶','10⁻³','10⁻⁴','10⁻⁹'], rule:'1 мм = 10⁻³ м → 1 мм² = (10⁻³)² = 10⁻⁶ м².' },
+  { q:'1 дм² = ? м²', ans:'10⁻²', opts:['10⁻²','10⁻¹','10⁻³','10⁻⁴'], rule:'1 дм = 10⁻¹ м → 1 дм² = (10⁻¹)² = 10⁻² м².' },
+  { q:'Вольт (В) через Дж и Кл:', ans:'Дж/Кл', opts:['Дж/Кл','Дж·Кл','Кл/Дж','Вт/Кл'], rule:'Из U = A/q: [U] = Дж/Кл.' },
+  { q:'Ом (Ω) через В и А:', ans:'В/А', opts:['В/А','А/В','В·А','Дж/А'], rule:'Из R = U/I: [R] = В/А.' },
+  { q:'Фарад (Ф) через Кл и В:', ans:'Кл/В', opts:['Кл/В','В/Кл','Кл·В','Дж/В'], rule:'Из C = q/U: [C] = Кл/В.' }
+];
+
+// ==================== ФОРМУЛА → ВЕЛИЧИНЫ И СПРЯТАННАЯ ПЕРЕМЕННАЯ ====================
+const VAR_TASKS = [
+  { q:'В формуле F = k·|q₁q₂|/(ε·r²) что означает ε?', ans:'Диэлектрическая проницаемость среды', opts:['Диэлектрическая проницаемость среды','Электрическая постоянная','Энергия поля','Удельное сопротивление'], rule:'ε показывает, во сколько раз ослабляется поле в среде по сравнению с вакуумом.' },
+  { q:'В формуле C = εε₀S/d что означает d?', ans:'Расстояние между обкладками конденсатора', opts:['Расстояние между обкладками конденсатора','Диаметр обкладок','Толщина провода','Диэлектрическая проницаемость'], rule:'d — зазор между пластинами плоского конденсатора (в метрах).' },
+  { q:'В формуле Fтр = μN что означает μ?', ans:'Коэффициент трения', opts:['Коэффициент трения','Магнитная проницаемость','Молярная масса','Вязкость жидкости'], rule:'μ — безразмерный коэффициент трения скольжения.' },
+  { q:'В формуле Q = λm что означает λ?', ans:'Удельная теплота плавления', opts:['Удельная теплота плавления','Длина волны','Удельная теплота парообразования','Коэффициент теплопроводности'], rule:'λ (Дж/кг) — количество теплоты для плавления 1 кг вещества при температуре плавления.' },
+  { q:'В формуле p = nkT что означает n?', ans:'Концентрация молекул', opts:['Концентрация молекул','Количество вещества (моль)','Показатель преломления','Частота вращения'], rule:'n = N/V — число молекул в единице объёма (м⁻³).' },
+  { q:'В формуле hν = Aвых + mv²/2 что означает h?', ans:'Постоянная Планка', opts:['Постоянная Планка','Высота подъёма','Энергия фотона','Шаг спирали'], rule:'h = 6.63·10⁻³⁴ Дж·с — постоянная Планка.' },
+  { q:'В формуле Φ = NBS·cosα что означает B?', ans:'Магнитная индукция', opts:['Магнитная индукция','Напряжённость поля','Магнитный поток','Постоянная Больцмана'], rule:'B (Тл) — модуль вектора магнитной индукции.' },
+  { q:'Спрятанная переменная: I = ℰ / (R + r). Вырази R:', ans:'R = ℰ/I − r', opts:['R = ℰ/I − r','R = ℰ/I + r','R = I·ℰ − r','R = (ℰ − r)/I'], rule:'I(R + r) = ℰ → R + r = ℰ/I → R = ℰ/I − r.' },
+  { q:'Спрятанная переменная: P = m(g + a). Вырази a:', ans:'a = P/m − g', opts:['a = P/m − g','a = P/m + g','a = m/P − g','a = (P − g)/m'], rule:'P/m = g + a → a = P/m − g.' },
+  { q:'Спрятанная переменная: E = qU/2 (конденсатор, W=qU/2). Вырази U:', ans:'U = 2W/q', opts:['U = 2W/q','U = W/(2q)','U = q/(2W)','U = 2q/W'], rule:'W = qU/2 → 2W = qU → U = 2W/q.' },
+  { q:'Спрятанная переменная: T = 2π√(l/g). Вырази l:', ans:'l = gT²/(4π²)', opts:['l = gT²/(4π²)','l = gT/(2π)','l = 4π²g/T²','l = T²/(4π²g)'], rule:'Возводим в квадрат: T² = 4π²l/g → l = gT²/(4π²).' },
+  { q:'Спрятанная переменная: p = ρgh. Вырази h:', ans:'h = p/(ρg)', opts:['h = p/(ρg)','h = ρg/p','h = pρg','h = pg/ρ'], rule:'Делим обе части на ρg: h = p/(ρg).' }
+];
+
 // ==================== СОСТОЯНИЕ И localStorage ====================
 const STORAGE_KEY = 'ce_physics_trainer_final_v1';
 const defaultState = {
@@ -2097,6 +2238,8 @@ const defaultState = {
   theme: 'dark',
   regDate: '23.12.2026',
   streak: 1,
+  lastActivityDate: '',
+  lastStreakDate: '',
   dailyGoal: 10,
   todaySolved: 0,
   totalSolved: 0,
@@ -2108,12 +2251,54 @@ const defaultState = {
   catStats: {}
 };
 
+function getTodayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseDateStr(str) {
+  if (!str) return null;
+  const parts = str.split('-').map(Number);
+  if (parts.length !== 3) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function dayDiff(fromStr, toStr) {
+  const a = parseDateStr(fromStr);
+  const b = parseDateStr(toStr);
+  if (!a || !b) return 0;
+  return Math.round((b - a) / 86400000);
+}
+
+function applyStreakDayRules(s) {
+  const today = getTodayStr();
+  if (s.lastActivityDate && s.lastActivityDate !== today) {
+    s.todaySolved = 0;
+  }
+  if (s.lastStreakDate) {
+    const gap = dayDiff(s.lastStreakDate, today);
+    if (gap > 1) {
+      s.streak = 0;
+    }
+  }
+  s.lastActivityDate = today;
+  return s;
+}
+
+function checkNewDay() {
+  applyStreakDayRules(state);
+}
+
 let state = loadState();
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? { ...defaultState, ...JSON.parse(raw) } : { ...defaultState };
-  } catch (e) { return { ...defaultState }; }
+    const s = raw ? { ...defaultState, ...JSON.parse(raw) } : { ...defaultState };
+    return applyStreakDayRules(s);
+  } catch (e) { return applyStreakDayRules({ ...defaultState }); }
 }
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -2123,7 +2308,7 @@ function saveState() {
 // ==================== НАВИГАЦИЯ С ИСТОРИЕЙ ====================
 const VIEW_TITLES = {
   today:'Сегодня', topics:'Темы', electrostatics:'Электростатика и схемы',
-  graphs:'Графики и правила', constants:'Постоянные', formulas:'Формулы',
+  graphs:'Графики и правила', constants:'Постоянные', symbols:'Обозначения величин', formulas:'Формулы',
   tests:'Тесты', progress:'Прогресс', settings:'Настройки'
 };
 const MAIN_TABS = ['today','topics','formulas','tests','progress','settings'];
@@ -2145,7 +2330,10 @@ function navigateTo(view, pushHistory = true) {
 
   if (view === 'formulas') { renderCategoryChips(); renderFormulas(); }
   if (view === 'graphs') { renderGraphChips(); renderGraphs(); }
-  if (view === 'constants') { renderConstants(); }
+  if (view === 'constants') { renderConstants();
+renderSymbolChips();
+renderSymbols(); }
+  if (view === 'symbols') { renderSymbolChips(); renderSymbols(); }
   if (view === 'progress') { renderProgress(); }
   if (view === 'settings') {
     document.getElementById('settingName').value = state.name;
@@ -2184,14 +2372,47 @@ function updateGlobalUI() {
     av.textContent = state.avatar || (state.name || 'У')[0].toUpperCase();
   }
   document.getElementById('profileMeta').textContent = `С ${state.regDate} • День ${state.streak}`;
+  const today = getTodayStr();
+  const streakActiveToday = state.lastStreakDate === today && state.todaySolved >= state.dailyGoal;
   document.getElementById('topStreak').textContent = state.streak;
   document.getElementById('cardStreak').textContent = state.streak;
+  const topBadge = document.getElementById('topStreakBadge');
+  const topFlame = document.getElementById('topFlame');
+  const cardFlame = document.getElementById('cardFlame');
+  const cardWrap = document.getElementById('cardStreakWrap');
+  if (topBadge) topBadge.classList.toggle('inactive', !streakActiveToday);
+  if (topFlame) topFlame.classList.toggle('inactive', !streakActiveToday);
+  if (cardFlame) cardFlame.classList.toggle('inactive', !streakActiveToday);
+  if (cardWrap) cardWrap.style.color = streakActiveToday ? 'var(--orange)' : 'var(--muted)';
   document.getElementById('todaySolved').textContent = state.todaySolved;
   document.getElementById('goalText').textContent = state.dailyGoal;
   document.getElementById('todayMistakesSub').textContent = `Ошибок в очереди: ${state.mistakes.length}`;
   document.getElementById('testsMistakesText').textContent = `Ошибок в очереди: ${state.mistakes.length}`;
   document.getElementById('heroHeadline').textContent =
     state.todaySolved >= state.dailyGoal ? 'Дневная цель выполнена!' : 'Реши задания — укрепи серию';
+
+  // Компактный виджет цели на «Сегодня»
+  const remain = Math.max(0, state.dailyGoal - state.todaySolved);
+  const pct = Math.min(100, Math.round((state.todaySolved / Math.max(1, state.dailyGoal)) * 100));
+  const remEl = document.getElementById('goalRemainText');
+  const pctEl = document.getElementById('goalPctText');
+  const barEl = document.getElementById('goalProgressBar');
+  const qmBtn = document.getElementById('quickMistakeBtn');
+  const qmCnt = document.getElementById('quickMistakeCount');
+  if (remEl) remEl.textContent = remain > 0 ? `Осталось до серии: ${remain}` : 'Цель выполнена! Серия горит';
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (barEl) {
+    barEl.style.width = `${pct}%`;
+    barEl.classList.toggle('green', remain === 0);
+  }
+  if (qmBtn) {
+    if (state.mistakes.length > 0) {
+      qmBtn.style.display = 'flex';
+      if (qmCnt) qmCnt.textContent = `${state.mistakes.length} ›`;
+    } else {
+      qmBtn.style.display = 'none';
+    }
+  }
 }
 
 function showToast(msg) {
@@ -2224,6 +2445,16 @@ let onlyFavs = false;
 let formulaMode = 'list';
 let fcIdx = 0;
 let filteredFormulas = [...FORMULAS];
+let shuffledCards = [];
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 function setFormulaViewMode(mode) {
   formulaMode = mode;
@@ -2267,7 +2498,12 @@ function renderFormulas() {
   });
   document.getElementById('formulasCount').textContent = `${filteredFormulas.length} формул`;
 
-  if (formulaMode === 'cards') { renderFlashcard(); return; }
+  if (formulaMode === 'cards') {
+    shuffledCards = shuffleArray(filteredFormulas);
+    fcIdx = 0;
+    renderFlashcard();
+    return;
+  }
 
   const list = document.getElementById('formulasList');
   if (!filteredFormulas.length) {
@@ -2290,14 +2526,14 @@ function renderFormulas() {
 }
 
 function renderFlashcard() {
-  if (!filteredFormulas.length) {
+  if (!shuffledCards.length) {
     document.getElementById('fcCounter').textContent = '0 / 0';
     document.getElementById('fcFront').textContent = 'Нет формул';
     document.getElementById('fcBack').style.display = 'none';
     return;
   }
-  const f = filteredFormulas[fcIdx % filteredFormulas.length];
-  document.getElementById('fcCounter').textContent = `${(fcIdx % filteredFormulas.length) + 1} / ${filteredFormulas.length}`;
+  const f = shuffledCards[fcIdx % shuffledCards.length];
+  document.getElementById('fcCounter').textContent = `${(fcIdx % shuffledCards.length) + 1} / ${shuffledCards.length}`;
   document.getElementById('fcCat').textContent = f.cat;
   document.getElementById('fcFront').textContent = f.name;
   document.getElementById('fcBack').innerHTML = f.html;
@@ -2311,8 +2547,8 @@ function flipFlashcard() {
   document.getElementById('fcTip').textContent = open ? 'Нажми, чтобы перевернуть' : 'Нажми ещё раз, чтобы скрыть';
 }
 function stepFlashcard(dir) {
-  if (!filteredFormulas.length) return;
-  fcIdx = (fcIdx + dir + filteredFormulas.length) % filteredFormulas.length;
+  if (!shuffledCards.length) return;
+  fcIdx = (fcIdx + dir + shuffledCards.length) % shuffledCards.length;
   renderFlashcard();
 }
 
@@ -2326,6 +2562,133 @@ function renderConstants() {
       <div class="const-val">${c.val}</div>
     </div>`
   ).join('');
+}
+
+// ==================== ОБОЗНАЧЕНИЯ ФИЗИЧЕСКИХ ВЕЛИЧИН ====================
+const SYMBOL_CATS = ['Все', 'Механика', 'МКТ и термодинамика', 'Электричество', 'Магнетизм', 'Колебания и оптика', 'Атом и ядро'];
+const SYMBOLS = [
+  // Механика
+  { cat:'Механика', sym:'s / S', name:'Путь, перемещение / площадь', unit:'м / м²' },
+  { cat:'Механика', sym:'x, y, h', name:'Координата, высота', unit:'м' },
+  { cat:'Механика', sym:'t, τ', name:'Время движения', unit:'с' },
+  { cat:'Механика', sym:'v, v₀', name:'Скорость, начальная скорость', unit:'м/с' },
+  { cat:'Механика', sym:'a', name:'Ускорение', unit:'м/с²' },
+  { cat:'Механика', sym:'g', name:'Ускорение свободного падения', unit:'м/с²' },
+  { cat:'Механика', sym:'ω', name:'Угловая скорость', unit:'рад/с' },
+  { cat:'Механика', sym:'R, r', name:'Радиус окружности / траектории', unit:'м' },
+  { cat:'Механика', sym:'m', name:'Масса тела', unit:'кг' },
+  { cat:'Механика', sym:'ρ', name:'Плотность вещества', unit:'кг/м³' },
+  { cat:'Механика', sym:'F', name:'Сила (тяжести, трения, упругости, Архимеда)', unit:'Н' },
+  { cat:'Механика', sym:'P', name:'Вес тела / мощность', unit:'Н / Вт' },
+  { cat:'Механика', sym:'N', name:'Сила нормальной реакции опоры', unit:'Н' },
+  { cat:'Механика', sym:'μ', name:'Коэффициент трения', unit:'—' },
+  { cat:'Механика', sym:'k', name:'Жёсткость пружины', unit:'Н/м' },
+  { cat:'Механика', sym:'M', name:'Момент силы', unit:'Н·м' },
+  { cat:'Механика', sym:'p', name:'Импульс тела / давление', unit:'кг·м/с / Па' },
+  { cat:'Механика', sym:'A', name:'Механическая работа', unit:'Дж' },
+  { cat:'Механика', sym:'E, Eк, Eп', name:'Энергия (полная, кинетическая, потенциальная)', unit:'Дж' },
+  { cat:'Механика', sym:'η', name:'Коэффициент полезного действия (КПД)', unit:'— (или %)' },
+  { cat:'Механика', sym:'α', name:'Угол наклона плоскости или броска', unit:'рад, °' },
+  { cat:'Механика', sym:'Δ', name:'Приращение (разность конечного и начального)', unit:'—' },
+
+  // МКТ и термодинамика
+  { cat:'МКТ и термодинамика', sym:'p', name:'Давление газа', unit:'Па' },
+  { cat:'МКТ и термодинамика', sym:'V', name:'Объём газа или тела', unit:'м³' },
+  { cat:'МКТ и термодинамика', sym:'T', name:'Абсолютная (термодинамическая) температура', unit:'К' },
+  { cat:'МКТ и термодинамика', sym:'t', name:'Температура по шкале Цельсия', unit:'°C' },
+  { cat:'МКТ и термодинамика', sym:'ν', name:'Количество вещества', unit:'моль' },
+  { cat:'МКТ и термодинамика', sym:'M', name:'Молярная масса', unit:'кг/моль' },
+  { cat:'МКТ и термодинамика', sym:'N', name:'Число молекул (частиц)', unit:'—' },
+  { cat:'МКТ и термодинамика', sym:'n', name:'Концентрация молекул', unit:'м⁻³' },
+  { cat:'МКТ и термодинамика', sym:'R', name:'Универсальная газовая постоянная', unit:'Дж/(моль·К)' },
+  { cat:'МКТ и термодинамика', sym:'k', name:'Постоянная Больцмана', unit:'Дж/К' },
+  { cat:'МКТ и термодинамика', sym:'Q', name:'Количество теплоты', unit:'Дж' },
+  { cat:'МКТ и термодинамика', sym:'U', name:'Внутренняя энергия газа', unit:'Дж' },
+  { cat:'МКТ и термодинамика', sym:'c', name:'Удельная теплоёмкость вещества', unit:'Дж/(кг·К)' },
+  { cat:'МКТ и термодинамика', sym:'C', name:'Теплоёмкость тела', unit:'Дж/К' },
+  { cat:'МКТ и термодинамика', sym:'λ', name:'Удельная теплота плавления', unit:'Дж/кг' },
+  { cat:'МКТ и термодинамика', sym:'r', name:'Удельная теплота парообразования', unit:'Дж/кг' },
+  { cat:'МКТ и термодинамика', sym:'q', name:'Удельная теплота сгорания топлива', unit:'Дж/кг' },
+  { cat:'МКТ и термодинамика', sym:'σ', name:'Поверхностное натяжение жидкости', unit:'Н/м' },
+  { cat:'МКТ и термодинамика', sym:'φ', name:'Относительная влажность воздуха', unit:'— (или %)' },
+  { cat:'МКТ и термодинамика', sym:'η', name:'КПД теплового двигателя', unit:'— (или %)' },
+
+  // Электричество
+  { cat:'Электричество', sym:'q, Q', name:'Электрический заряд', unit:'Кл' },
+  { cat:'Электричество', sym:'E', name:'Напряжённость электрического поля', unit:'Н/Кл (В/м)' },
+  { cat:'Электричество', sym:'φ', name:'Электростатический потенциал', unit:'В' },
+  { cat:'Электричество', sym:'U', name:'Электрическое напряжение (разность потенциалов)', unit:'В' },
+  { cat:'Электричество', sym:'ε', name:'Диэлектрическая проницаемость среды', unit:'—' },
+  { cat:'Электричество', sym:'σ', name:'Поверхностная плотность заряда', unit:'Кл/м²' },
+  { cat:'Электричество', sym:'C', name:'Электроёмкость конденсатора', unit:'Ф' },
+  { cat:'Электричество', sym:'I', name:'Сила электрического тока', unit:'А' },
+  { cat:'Электричество', sym:'j', name:'Плотность электрического тока', unit:'А/м²' },
+  { cat:'Электричество', sym:'R', name:'Электрическое сопротивление', unit:'Ом (Ω)' },
+  { cat:'Электричество', sym:'r', name:'Внутреннее сопротивление источника тока', unit:'Ом (Ω)' },
+  { cat:'Электричество', sym:'ρ', name:'Удельное сопротивление проводника', unit:'Ом·м' },
+  { cat:'Электричество', sym:'ℰ', name:'Электродвижущая сила (ЭДС)', unit:'В' },
+  { cat:'Электричество', sym:'W', name:'Энергия электрического поля / конденсатора', unit:'Дж' },
+  { cat:'Электричество', sym:'Ω', name:'Омега заглавная (единица сопротивления — Ом)', unit:'В/А' },
+
+  // Магнетизм
+  { cat:'Магнетизм', sym:'B', name:'Магнитная индукция', unit:'Тл' },
+  { cat:'Магнетизм', sym:'Φ', name:'Магнитный поток', unit:'Вб' },
+  { cat:'Магнетизм', sym:'L', name:'Индуктивность катушки', unit:'Гн' },
+  { cat:'Магнетизм', sym:'μ', name:'Магнитная проницаемость вещества', unit:'—' },
+  { cat:'Магнетизм', sym:'ℰᵢ, ℰₛᵢ', name:'ЭДС индукции, ЭДС самоиндукции', unit:'В' },
+  { cat:'Магнетизм', sym:'N', name:'Число витков катушки / рамки', unit:'—' },
+  { cat:'Магнетизм', sym:'Wₘ', name:'Энергия магнитного поля катушки', unit:'Дж' },
+
+  // Колебания и оптика
+  { cat:'Колебания и оптика', sym:'T', name:'Период колебаний (полураспада)', unit:'с' },
+  { cat:'Колебания и оптика', sym:'ν', name:'Частота колебаний / света', unit:'Гц' },
+  { cat:'Колебания и оптика', sym:'ω', name:'Циклическая частота', unit:'рад/с' },
+  { cat:'Колебания и оптика', sym:'λ', name:'Длина волны', unit:'м' },
+  { cat:'Колебания и оптика', sym:'φ, Δφ', name:'Фаза колебаний, разность фаз', unit:'рад' },
+  { cat:'Колебания и оптика', sym:'π', name:'Число пи (≈ 3.14)', unit:'—' },
+  { cat:'Колебания и оптика', sym:'c', name:'Скорость света в вакууме', unit:'м/с' },
+  { cat:'Колебания и оптика', sym:'n', name:'Показатель преломления среды', unit:'—' },
+  { cat:'Колебания и оптика', sym:'F', name:'Фокусное расстояние линзы', unit:'м' },
+  { cat:'Колебания и оптика', sym:'D', name:'Оптическая сила линзы', unit:'дптр (м⁻¹)' },
+  { cat:'Колебания и оптика', sym:'d, f', name:'Расстояние от линзы до предмета / изображения', unit:'м' },
+  { cat:'Колебания и оптика', sym:'Γ', name:'Линейное увеличение линзы', unit:'—' },
+  { cat:'Колебания и оптика', sym:'α, β, γ', name:'Углы падения, преломления, отражения', unit:'рад, °' },
+
+  // Атом и ядро
+  { cat:'Атом и ядро', sym:'h', name:'Постоянная Планка', unit:'Дж·с' },
+  { cat:'Атом и ядро', sym:'A', name:'Массовое число ядра (число нуклонов)', unit:'—' },
+  { cat:'Атом и ядро', sym:'Z', name:'Зарядовое число ядра (число протонов)', unit:'—' },
+  { cat:'Атом и ядро', sym:'N', name:'Число нейтронов в ядре', unit:'—' },
+  { cat:'Атом и ядро', sym:'ΔM', name:'Дефект масс ядра', unit:'кг / а.е.м.' },
+  { cat:'Атом и ядро', sym:'Eсв', name:'Энергия связи ядра', unit:'Дж / МэВ' },
+  { cat:'Атом и ядро', sym:'λ', name:'Постоянная радиоактивного распада', unit:'с⁻¹' },
+  { cat:'Атом и ядро', sym:'τ', name:'Среднее время жизни радиоактивного ядра', unit:'с' }
+];
+
+let activeSymbolCat = 'Все';
+function renderSymbolChips() {
+  const el = document.getElementById('symbolChips');
+  if (!el) return;
+  el.innerHTML = SYMBOL_CATS.map(c =>
+    `<div class="chip ${c === activeSymbolCat ? 'active' : ''}" onclick="activeSymbolCat='${c}';renderSymbolChips();renderSymbols();">${c}</div>`
+  ).join('');
+}
+function renderSymbols() {
+  const el = document.getElementById('symbolsList');
+  if (!el) return;
+  const q = (document.getElementById('symbolSearch')?.value || '').toLowerCase();
+  const rows = SYMBOLS.filter(s => {
+    if (activeSymbolCat !== 'Все' && s.cat !== activeSymbolCat) return false;
+    if (q && !s.sym.toLowerCase().includes(q) && !s.name.toLowerCase().includes(q) && !s.unit.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  el.innerHTML = rows.length ? rows.map(s =>
+    `<div class="const-row">
+      <div class="const-sym">${s.sym}</div>
+      <div style="flex:1;font-size:13px;color:#d1d5db;">${s.name}</div>
+      <div class="const-val">${s.unit}</div>
+    </div>`
+  ).join('') : '<div class="muted" style="text-align:center;padding:14px;">Ничего не найдено</div>';
 }
 
 // ==================== ТЕСТЫ ====================
@@ -2354,23 +2717,44 @@ function populateTestSelect() {
   sel.innerHTML = `<option value="Все">Все разделы</option>` + SECTIONS.map(s => `<option value="${s}">${s}</option>`).join('');
 }
 
+function pickNextInfiniteQuestion() {
+  const chosen = document.getElementById('testSectionSelect').value || 'Все';
+  const pool = chosen === 'Все' ? FORMULAS : FORMULAS.filter(f => f.cat === chosen);
+
+  if (quiz.mode === 'mcq10') {
+    const f = pool[Math.floor(Math.random() * pool.length)];
+    return makeMcq(f);
+  } else if (quiz.mode === 'input') {
+    const f = pool[Math.floor(Math.random() * pool.length)];
+    return { kind:'input', id:f.id, cat:f.cat, name:f.name, raw:f.raw, html:f.html };
+  } else if (quiz.mode === 'si') {
+    const idx = Math.floor(Math.random() * SI_TASKS.length);
+    const t = SI_TASKS[idx];
+    return { kind:'si', id:'si_' + idx + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), cat:'Перевод в СИ', q:t.q, ans:t.ans, opts:t.opts, rule:t.rule };
+  } else if (quiz.mode === 'dims') {
+    const idx = Math.floor(Math.random() * DIM_TASKS.length);
+    const t = DIM_TASKS[idx];
+    return { kind:'si', id:'dim_' + idx, cat:'Размерности и приставки', q:t.q, ans:t.ans, opts:t.opts, rule:t.rule };
+  } else if (quiz.mode === 'vars') {
+    const idx = Math.floor(Math.random() * VAR_TASKS.length);
+    const t = VAR_TASKS[idx];
+    return { kind:'si', id:'var_' + idx, cat:'Величины и переменные', q:t.q, ans:t.ans, opts:t.opts, rule:t.rule };
+  }
+  return null;
+}
+
 function startQuiz(mode) {
   navigateTo('tests');
   const chosen = document.getElementById('testSectionSelect').value || 'Все';
   const pool = chosen === 'Все' ? FORMULAS : FORMULAS.filter(f => f.cat === chosen);
+  const isInfinite = ['mcq10', 'input', 'si', 'dims', 'vars'].includes(mode);
   let questions = [];
 
   if (mode === 'quick') {
     const f = FORMULAS[Math.floor(Math.random() * FORMULAS.length)];
     questions = [makeMcq(f)];
-  } else if (mode === 'mcq10') {
-    questions = [...pool].sort(() => Math.random() - 0.5).slice(0, 10).map(makeMcq);
-  } else if (mode === 'input') {
-    questions = [...pool].sort(() => Math.random() - 0.5).slice(0, 8)
-      .map(f => ({ kind:'input', id:f.id, cat:f.cat, name:f.name, raw:f.raw, html:f.html }));
-  } else if (mode === 'si') {
-    questions = [...SI_TASKS].sort(() => Math.random() - 0.5)
-      .map((t, i) => ({ kind:'si', id:'si_' + i, cat:'Перевод в СИ', q:t.q, ans:t.ans, opts:t.opts, rule:t.rule }));
+  } else if (isInfinite) {
+    questions = [];
   } else if (mode === 'exam') {
     const fp = [...FORMULAS].sort(() => Math.random() - 0.5).slice(0, 10).map(makeMcq);
     const sp = [...SI_TASKS].sort(() => Math.random() - 0.5).slice(0, 5)
@@ -2378,25 +2762,49 @@ function startQuiz(mode) {
     questions = [...fp, ...sp].sort(() => Math.random() - 0.5);
   } else if (mode === 'mistakes') {
     if (!state.mistakes.length) { showToast('Ошибок пока нет!'); return; }
-    questions = state.mistakes.map(m => m.kind === 'si' ? m : makeMcq(m));
+    const nowTs = Date.now();
+    const sorted = [...state.mistakes].sort((a, b) => {
+      const dueA = (a.nextReview || 0) <= nowTs ? 0 : 1;
+      const dueB = (b.nextReview || 0) <= nowTs ? 0 : 1;
+      if (dueA !== dueB) return dueA - dueB;
+      return (b.fails || 1) - (a.fails || 1);
+    });
+    questions = sorted.map(m => m.kind === 'si' ? m : makeMcq(m));
   }
 
-  quiz = { mode, questions, idx: 0, score: 0, wrongList: [], seconds: 0, answered: false };
+  quiz = { mode, isInfinite, questions, idx: 0, score: 0, wrongList: [], seconds: 0, answered: false, startMs: Date.now(), answeredCount: 0 };
+
+  if (isInfinite) {
+    quiz.questions.push(pickNextInfiniteQuestion());
+  }
+
   document.getElementById('testsMenu').style.display = 'none';
   document.getElementById('quizResult').style.display = 'none';
   document.getElementById('quizArea').style.display = 'block';
 
+  const finBtn = document.getElementById('quizFinishBtn');
+  if (finBtn) finBtn.style.display = isInfinite ? 'inline-flex' : 'none';
+
   clearInterval(timerInterval);
-  if (mode === 'exam') {
-    timerInterval = setInterval(() => {
-      quiz.seconds++;
+  const paceEl = document.getElementById('quizPace');
+  if (paceEl) {
+    paceEl.style.display = 'inline-flex';
+    paceEl.textContent = '⏱ 0 с/вопр';
+  }
+  timerInterval = setInterval(() => {
+    quiz.seconds++;
+    if (mode === 'exam') {
       const m = String(Math.floor(quiz.seconds / 60)).padStart(2, '0');
       const s = String(quiz.seconds % 60).padStart(2, '0');
       document.getElementById('quizTimer').textContent = `⏱ ${m}:${s}`;
-    }, 1000);
-  } else {
-    document.getElementById('quizTimer').textContent = '';
-  }
+    } else {
+      document.getElementById('quizTimer').textContent = '';
+    }
+    if (paceEl && quiz.answeredCount > 0) {
+      const avg = Math.round(quiz.seconds / quiz.answeredCount);
+      paceEl.textContent = `⏱ ${avg} с/вопр`;
+    }
+  }, 1000);
   renderQuestion();
 }
 
@@ -2426,8 +2834,15 @@ function makeMcq(f) {
 function renderQuestion() {
   const q = quiz.questions[quiz.idx];
   quiz.answered = false;
-  document.getElementById('quizCounter').textContent = `${quiz.idx + 1} / ${quiz.questions.length}`;
-  document.getElementById('quizProgress').style.width = ((quiz.idx + 1) / quiz.questions.length * 100) + '%';
+
+  if (quiz.isInfinite) {
+    document.getElementById('quizCounter').textContent = `Вопрос ${quiz.idx + 1} (∞)`;
+    document.getElementById('quizProgress').style.width = '100%';
+  } else {
+    document.getElementById('quizCounter').textContent = `${quiz.idx + 1} / ${quiz.questions.length}`;
+    document.getElementById('quizProgress').style.width = ((quiz.idx + 1) / quiz.questions.length * 100) + '%';
+  }
+
   document.getElementById('quizCat').textContent = q.cat;
   document.getElementById('quizFeedback').className = 'feedback-box';
   document.getElementById('quizNextBtn').style.display = 'none';
@@ -2525,36 +2940,87 @@ function checkSi(btn, ok, q) {
 
 function recordResult(ok, q) {
   quiz.answered = true;
+  const today = getTodayStr();
+  if (state.lastActivityDate !== today) {
+    state.todaySolved = 0;
+    state.lastActivityDate = today;
+  }
   state.todaySolved++;
   state.totalSolved++;
+  if (state.lastStreakDate && dayDiff(state.lastStreakDate, today) > 1) {
+    state.streak = 0;
+  }
+  if (state.todaySolved >= state.dailyGoal && state.lastStreakDate !== today) {
+    state.streak++;
+    state.lastStreakDate = today;
+    showToast(`🔥 Серия увеличена! День ${state.streak}`);
+  }
   if (!state.catStats[q.cat]) state.catStats[q.cat] = { solved:0, correct:0 };
   state.catStats[q.cat].solved++;
+  quiz.answeredCount = (quiz.answeredCount || 0) + 1;
+  const paceEl = document.getElementById('quizPace');
+  if (paceEl && quiz.answeredCount > 0) {
+    const avg = Math.max(1, Math.round(quiz.seconds / quiz.answeredCount));
+    paceEl.textContent = `⏱ ${avg} с/вопр`;
+  }
+  const nowTs = Date.now();
   if (ok) {
     quiz.score++;
     state.totalCorrect++;
     state.catStats[q.cat].correct++;
     if (q.kind !== 'si' && !state.learnedIds.includes(q.id)) state.learnedIds.push(q.id);
-    state.mistakes = state.mistakes.filter(m => m.id !== q.id);
+    // Умное повторение: если ошибка уже была, увеличиваем интервал; после 2 успешных повторов убираем
+    const exIdx = state.mistakes.findIndex(m => m.id === q.id);
+    if (exIdx !== -1) {
+      const m = state.mistakes[exIdx];
+      m.streakOk = (m.streakOk || 0) + 1;
+      if (m.streakOk >= 2) {
+        state.mistakes.splice(exIdx, 1);
+      } else {
+        m.nextReview = nowTs + 24 * 60 * 60 * 1000; // +1 день
+      }
+    }
   } else {
     quiz.wrongList.push(q);
-    if (!state.mistakes.some(m => m.id === q.id)) state.mistakes.push(q);
+    const existing = state.mistakes.find(m => m.id === q.id);
+    if (existing) {
+      existing.fails = (existing.fails || 1) + 1;
+      existing.streakOk = 0;
+      existing.nextReview = nowTs + 5 * 60 * 1000; // повтор через 5 минут
+    } else {
+      state.mistakes.push({ ...q, fails: 1, streakOk: 0, nextReview: nowTs });
+    }
   }
   saveState();
 }
 
 function nextQuestion() {
   quiz.idx++;
-  if (quiz.idx >= quiz.questions.length) finishQuiz();
-  else renderQuestion();
+  if (quiz.isInfinite) {
+    quiz.questions.push(pickNextInfiniteQuestion());
+    renderQuestion();
+  } else if (quiz.idx >= quiz.questions.length) {
+    finishQuiz();
+  } else {
+    renderQuestion();
+  }
 }
 
 function finishQuiz() {
   clearInterval(timerInterval);
+  const total = quiz.isInfinite
+    ? (quiz.answered ? quiz.idx + 1 : quiz.idx)
+    : quiz.questions.length;
+
+  if (total === 0) {
+    closeQuiz();
+    return;
+  }
+
   state.testsDone++;
   saveState();
   document.getElementById('quizArea').style.display = 'none';
   document.getElementById('quizResult').style.display = 'block';
-  const total = quiz.questions.length;
   const pct = Math.round((quiz.score / total) * 100);
   document.getElementById('resScore').textContent = `${quiz.score}/${total}`;
   document.getElementById('resPct').textContent = `${pct}%`;
@@ -2607,7 +3073,14 @@ function renderProgress() {
   }).join('');
 
   document.getElementById('progressMistakesList').innerHTML = state.mistakes.length
-    ? state.mistakes.map(m => `<div style="padding:4px 0;border-bottom:1px solid var(--border);">• ${m.name || m.q}</div>`).join('')
+    ? state.mistakes.map(m => {
+        const f = m.fails || 1;
+        const okTag = m.streakOk ? ` • 1/2 до закрытия` : '';
+        return `<div style="padding:5px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;">
+          <span>• ${m.name || m.q}</span>
+          <span class="muted" style="white-space:nowrap;">ошибок: ${f}${okTag}</span>
+        </div>`;
+      }).join('')
     : 'Ошибок пока нет.';
 }
 
@@ -2669,9 +3142,17 @@ function saveName() {
 }
 function setDailyGoal(g) {
   state.dailyGoal = g;
+  const today = getTodayStr();
+  applyStreakDayRules(state);
+  if (state.todaySolved >= state.dailyGoal && state.lastStreakDate !== today) {
+    state.streak++;
+    state.lastStreakDate = today;
+    showToast(`🔥 Цель выполнена! Серия: ${state.streak}`);
+  } else {
+    showToast(`Цель: ${g} заданий в день`);
+  }
   saveState();
   navigateTo('settings', false);
-  showToast(`Цель: ${g} заданий в день`);
 }
 function clearMistakes() {
   state.mistakes = [];
